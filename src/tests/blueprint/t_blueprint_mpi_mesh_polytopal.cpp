@@ -611,6 +611,30 @@ void test_verify_fields_2d(Node& poly_topo)
        poly_topo["fields/ypos"],info));
 }
 
+void test_verify_original_id_field(const Node& field,
+                                   const std::string& topo_name,
+                                   const std::string& association,
+                                   const index_t expected_count,
+                                   const index_t expected_domain)
+{
+    Node info;
+    EXPECT_TRUE(conduit::blueprint::mesh::field::verify(field, info));
+    EXPECT_EQ(field["topology"].as_string(), topo_name);
+    EXPECT_EQ(field["association"].as_string(), association);
+    ASSERT_TRUE(field.has_path("values/domains"));
+    ASSERT_TRUE(field.has_path("values/ids"));
+
+    const auto domains = field["values/domains"].as_index_t_accessor();
+    const auto ids = field["values/ids"].as_index_t_accessor();
+    ASSERT_EQ(domains.number_of_elements(), expected_count);
+    ASSERT_EQ(ids.number_of_elements(), expected_count);
+    for(index_t i = 0; i < expected_count; ++i)
+    {
+        EXPECT_EQ(domains[i], expected_domain);
+        EXPECT_EQ(ids[i], i);
+    }
+}
+
 
 //-----------------------------------------------------------------------------
 TEST(conduit_blueprint_mesh_polytopal, amr_2d_transform_serial)
@@ -660,6 +684,51 @@ TEST(conduit_blueprint_mesh_polytopal, amr_2d_transform_serial)
     {
         test_verify_topologies_2d(mesh, poly);
         test_verify_fields_2d(poly);
+    }
+}
+
+//-----------------------------------------------------------------------------
+TEST(conduit_blueprint_mesh_polytopal, to_polytopal_single_domain_original_ids)
+{
+    int par_rank;
+    MPI_Comm_rank(MPI_COMM_WORLD, &par_rank);
+
+    Node mesh, info;
+
+    if (par_rank == 0)
+    {
+        Node& domain_0 = mesh["domain_000000"];
+        test_polytopal_create_coarse_domain_2d(domain_0);
+        EXPECT_FALSE(domain_0.has_path("fields/original_element_ids"));
+    }
+
+    EXPECT_TRUE( conduit::blueprint::mpi::verify("mesh",mesh,info, MPI_COMM_WORLD));
+
+    Node poly;
+    conduit::blueprint::mpi::mesh::to_polytopal(mesh, poly, "topo", MPI_COMM_WORLD);
+
+    EXPECT_TRUE(conduit::blueprint::mpi::verify("mesh",poly,info, MPI_COMM_WORLD));
+
+    if (par_rank == 0)
+    {
+        ASSERT_TRUE(poly.has_path("fields/original_vertex_ids"));
+        ASSERT_TRUE(poly.has_path("fields/original_element_ids"));
+
+        const index_t num_vertices =
+            conduit::blueprint::mesh::coordset::length(poly["coordsets/coords"]);
+        const index_t num_elements =
+            conduit::blueprint::mesh::topology::length(poly["topologies/topo"]);
+
+        test_verify_original_id_field(poly["fields/original_vertex_ids"],
+                                      "topo",
+                                      "vertex",
+                                      num_vertices,
+                                      0);
+        test_verify_original_id_field(poly["fields/original_element_ids"],
+                                      "topo",
+                                      "element",
+                                      num_elements,
+                                      0);
     }
 }
 

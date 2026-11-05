@@ -1529,6 +1529,54 @@ set_single_domain_original_vertex_ids(Node &mesh,
 }
 
 //-------------------------------------------------------------------------
+// Helper function for trivial case where a mesh is passed into
+// Partitioner::combine with a single domain.  Sets original_element_ids
+// field as 1-1 mapping of the element ids of the single domain.
+static void
+set_single_domain_original_element_ids(Node &mesh,
+                                       const std::string &topo_name)
+{
+    std::vector<Node*> domains = conduit::blueprint::mesh::domains(mesh);
+    if(domains.size() != 1)
+    {
+        return;
+    }
+
+    Node &dom = *domains.front();
+    if(dom.has_path("fields/original_element_ids"))
+    {
+        return;
+    }
+
+    const std::string topo_path = "topologies/" + topo_name;
+    if(!dom.has_path(topo_path))
+    {
+        return;
+    }
+
+    const index_t nelems =
+        conduit::blueprint::mesh::topology::length(dom["topologies"][topo_name]);
+    const index_t orig_domain_id =
+        dom.has_path("state/domain_id")
+            ? dom["state/domain_id"].to_index_t()
+            : 0;
+
+    std::vector<index_t> orig_domains(static_cast<std::size_t>(nelems),
+                                      orig_domain_id);
+    std::vector<index_t> orig_ids(static_cast<std::size_t>(nelems));
+    for(index_t i = 0; i < nelems; ++i)
+    {
+        orig_ids[static_cast<std::size_t>(i)] = i;
+    }
+
+    Node &out_field = dom["fields/original_element_ids"];
+    out_field["topology"].set(topo_name);
+    out_field["association"].set("element");
+    out_field["values/domains"].set(orig_domains);
+    out_field["values/ids"].set(orig_ids);
+}
+
+//-------------------------------------------------------------------------
 void to_polytopal(const Node &n,
                   Node &dest,
                   const std::string& name,
@@ -1628,6 +1676,7 @@ void to_polytopal(const Node &n,
     std::vector<Node*> domains =
         conduit::blueprint::mesh::domains(dest);
     set_single_domain_original_vertex_ids(dest, name);
+    set_single_domain_original_element_ids(dest, name);
     domains = conduit::blueprint::mesh::domains(dest);
 
     // Get MPI rank to use as domain_id for the combined domain
