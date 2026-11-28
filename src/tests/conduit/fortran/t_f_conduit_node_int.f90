@@ -86,7 +86,7 @@ contains
     !--------------------------------------------------------------------------
     subroutine t_node_set_external_int32_ptr
         type(C_PTR) cnode
-        integer(4), dimension(5) :: data
+        integer(4), dimension(5), target :: data
         integer res
         integer i
         integer(4), pointer :: f_arr(:)
@@ -135,7 +135,7 @@ contains
     !--------------------------------------------------------------------------
     subroutine t_node_set_external_int32_ptr_detailed
         type(C_PTR) cnode
-        integer(4), dimension(5) :: data
+        integer(4), dimension(5), target :: data
         integer res
         integer i
         integer(4), pointer :: f_arr(:)
@@ -363,7 +363,7 @@ contains
     !--------------------------------------------------------------------------
     subroutine t_node_set_and_fetch_path_external_int32_ptr
         type(C_PTR) cnode
-        integer(4), dimension(5) :: data
+        integer(4), dimension(5), target :: data
         integer res
         integer i
         integer(4), pointer :: f_arr(:)
@@ -411,7 +411,7 @@ contains
     !--------------------------------------------------------------------------
     subroutine t_node_set_and_fetch_path_external_int32_ptr_detailed
         type(C_PTR) cnode
-        integer(4), dimension(5) :: data
+        integer(4), dimension(5), target :: data
         integer res
         integer i
         integer(4), pointer :: f_arr(:)
@@ -526,7 +526,7 @@ contains
     !--------------------------------------------------------------------------
     subroutine t_node_set_external_int64_ptr
         type(C_PTR) cnode
-        integer(8), dimension(5) :: data
+        integer(8), dimension(5), target :: data
         integer(8) res
         integer i
         integer(8), pointer :: f_arr(:)
@@ -557,20 +557,26 @@ contains
         !=======
         ! NOTE:  fruit doesn't support assert_equals with integer(8)
         !=======
-        !call assert_equals(res,42_8)
+        if (res /= 42_8) then
+          call add_fail("same value expected")
+        endif
         print *,res, "vs", 42_8
         ! int64 *res_ptr = n.as_int64_ptr()
         call conduit_node_as_int64_ptr(cnode,f_arr)
-    
+
         call assert_equals(size(data),size(f_arr));
-        !call assert_equals(f_arr(1),42_8)
-    
+        if (f_arr(1) /= 42_8) then
+          call add_fail("same value expected")
+        endif
+
         ! check array value equiv
         do i = 1,5
             !=======
             ! NOTE:  fruit doesn't support assert_equals with integer(8)
             !=======
-            !call assert_equals(f_arr(i),data(i))
+            if (f_arr(i) /= data(i)) then
+              call add_fail("Same value expected")
+            endif
             print *,f_arr(i)," vs ", data(i)
         enddo
 
@@ -581,7 +587,7 @@ contains
     !--------------------------------------------------------------------------
     subroutine t_node_set_external_int64_ptr_detailed
         type(C_PTR) cnode
-        integer(8), dimension(5) :: data
+        integer(8), dimension(5), target :: data
         integer(8) res
         integer i
         integer(8), pointer :: f_arr(:)
@@ -602,7 +608,7 @@ contains
         !--------------
         ! Node n; 
         cnode = conduit_node_create()
-        ! n.set_external_int64_ptr(data,5,0,4,4,Endianness::DEFAULT_ID);
+        ! n.set_external_int64_ptr(data,5,0,8,8,Endianness::DEFAULT_ID);
         call conduit_node_set_external_int64_ptr_detailed(cnode, data, 5_8, 0_8, 8_8, 8_8,endianness)
         ! change the first element in the array
         ! so we can check the external semantics
@@ -821,7 +827,7 @@ contains
     !--------------------------------------------------------------------------
     subroutine t_node_set_and_fetch_path_external_int64_ptr
         type(C_PTR) cnode
-        integer(8), dimension(5) :: data
+        integer(8), dimension(5), target :: data
         integer(8) res
         integer i
         integer(8), pointer :: f_arr(:)
@@ -852,40 +858,46 @@ contains
         !=======
         ! NOTE:  fruit doesn't support assert_equals with integer(8)
         !=======
-        !call assert_equals(res,42)
+        if (res /= 42_8) then
+          call add_fail("same value expected")
+        endif
         print *, res, "vs", 42
         ! int64 *res_ptr = n.as_int64_ptr()
         call conduit_node_fetch_path_as_int64_ptr(cnode,"my_sub",f_arr)
         ! check size of fetched array
         call assert_equals(size(data),size(f_arr));
-    
-        !call assert_equals(f_arr(1),42_8)
-    
+
+        if (f_arr(1) /= 42_8) then
+          call add_fail("same value expected")
+        endif
+
         ! check array value equiv
         do i = 1,5
             !=======
             ! NOTE:  fruit doesn't support assert_equals with integer(8)
             !=======
-            !call assert_equals(f_arr(i),data(i))
+            if (f_arr(i) /= data(i)) then
+              call add_fail("Same value expected")
+            endif
             print *,f_arr(i)," vs ", data(i)
         enddo
 
         call conduit_node_destroy(cnode)
-    
+
     end subroutine t_node_set_and_fetch_path_external_int64_ptr
     
     !--------------------------------------------------------------------------
     subroutine t_node_set_and_fetch_path_external_int64_ptr_detailed
         type(C_PTR) cnode
-        integer(8), dimension(5) :: data
+        integer(8), dimension(5), target :: data
         integer(8) res
         integer i
         integer(8), pointer :: f_arr(:)
         integer(C_SIZE_T) endianness
         endianness = int(conduit_endianness_default_id,8)
-    
+
         !----------------------------------------------------------------------
-        call set_case_name("t_node_set_and_fetch_path_external_int64_ptr")
+        call set_case_name("t_node_set_and_fetch_path_external_int64_ptr_detailed")
         !----------------------------------------------------------------------
     
         ! fill our 32-bit x5 integer array
