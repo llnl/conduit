@@ -42,10 +42,11 @@ module conduit_blueprint_table
         subroutine c_conduit_blueprint_table_examples_basic(nx, ny, nz, cnode) &
                 bind(C, name="conduit_blueprint_table_examples_basic")
             use iso_c_binding
+            use conduit, only : CONDUIT_INDEX_KIND
             implicit none
-            integer(C_SIZE_T), value, intent(in) :: nx
-            integer(C_SIZE_T), value, intent(in) :: ny
-            integer(C_SIZE_T), value, intent(in) :: nz
+            integer(CONDUIT_INDEX_KIND), value, intent(in) :: nx
+            integer(CONDUIT_INDEX_KIND), value, intent(in) :: ny
+            integer(CONDUIT_INDEX_KIND), value, intent(in) :: nz
             type(C_PTR), value, intent(IN) :: cnode
         end subroutine c_conduit_blueprint_table_examples_basic
 
@@ -85,10 +86,11 @@ module conduit_blueprint_table
         !--------------------------------------------------------------------------
         subroutine conduit_blueprint_table_examples_basic(nx, ny, nz, cnode)
             use iso_c_binding
+            use conduit, only : CONDUIT_INDEX_KIND
             implicit none
-            integer(C_SIZE_T), value, intent(in) :: nx
-            integer(C_SIZE_T), value, intent(in) :: ny
-            integer(C_SIZE_T), value, intent(in) :: nz
+            integer(CONDUIT_INDEX_KIND), value, intent(in) :: nx
+            integer(CONDUIT_INDEX_KIND), value, intent(in) :: ny
+            integer(CONDUIT_INDEX_KIND), value, intent(in) :: nz
             type(C_PTR), value, intent(IN) :: cnode
             !---
             call c_conduit_blueprint_table_examples_basic(nx, ny, nz, cnode)
