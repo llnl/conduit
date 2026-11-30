@@ -54,6 +54,8 @@ void CONDUIT_RELAY_API gen_domain_to_file_map(index_t num_domains,
                                               index_t num_files,
                                               Node &out);
 
+int CONDUIT_RELAY_API find_root_file_writer(index_t local_num_domains);
+
 //-----------------------------------------------------------------------------
 // Save a blueprint mesh to root + file set
 //-----------------------------------------------------------------------------
