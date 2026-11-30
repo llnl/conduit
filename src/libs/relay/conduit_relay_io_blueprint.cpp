@@ -1624,10 +1624,11 @@ void write_mesh(const Node &mesh,
     Node bp_idx;
 #ifdef CONDUIT_RELAY_IO_MPI_ENABLED
     // Collective call: all ranks must enter, including ranks with no domains.
-    ::conduit::blueprint::mpi::mesh::generate_index(multi_dom,
-                                                    opts_mesh_name,
-                                                    bp_idx[opts_mesh_name],
-                                                    mpi_comm);
+    ::conduit::blueprint::mpi::mesh::generate_index_root(multi_dom,
+                                                         opts_mesh_name,
+                                                         bp_idx[opts_mesh_name],
+                                                         root_file_writer,
+                                                         mpi_comm);
 #else
     if(local_num_domains > 0)
     {

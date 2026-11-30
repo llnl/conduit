@@ -8403,6 +8403,117 @@ write_num_species_sets(DBfile *dbfile,
 }
 
 //-----------------------------------------------------------------------------
+void
+generate_overlink_specset_names(
+    const Node &mesh_index,
+    const std::string &opts_ovl_topo_name,
+    std::map<std::string, std::pair<std::string, std::string>> &ovl_specset_names)
+{
+    ovl_specset_names.clear();
+
+    if(!mesh_index.has_child("specsets"))
+    {
+        return;
+    }
+
+    int ovl_mspecies_object_index = 0;
+    auto specset_itr = mesh_index["specsets"].children();
+    while(specset_itr.has_next())
+    {
+        // these continue cases mirror the error cases in silo_write_specset
+
+        const Node &specset_idx = specset_itr.next();
+        const std::string specset_name = specset_itr.name();
+
+        if(!detail::check_alphanumeric(specset_name))
+        {
+            // non-alphanumeric name
+            ovl_specset_names[specset_name] = std::make_pair(
+                "ERROR", "Specset name " + specset_name + " contains "
+                "non-alphanumeric characters. Skipping.");
+            continue;
+        }
+
+        if(!specset_idx.has_child("matset"))
+        {
+            // no linked matset
+            ovl_specset_names[specset_name] = std::make_pair(
+                "ERROR", "Specset name " + specset_name + " is "
+                "missing a linked matset. Skipping.");
+            continue;
+        }
+        const std::string linked_matset_name = specset_idx["matset"].as_string();
+
+        if(!mesh_index.has_path("matsets/" + linked_matset_name + "/topology"))
+        {
+            // linked matset is invalid or missing topo
+            ovl_specset_names[specset_name] = std::make_pair(
+                "ERROR", "Specset name " + specset_name + " has "
+                "an invalid linked matset. Skipping.");
+            continue;
+        }
+        const std::string linked_topo_name =
+            mesh_index["matsets"][linked_matset_name]["topology"].as_string();
+
+        if(linked_topo_name != opts_ovl_topo_name)
+        {
+            // specset is for a different topo
+            ovl_specset_names[specset_name] = std::make_pair(
+                "ERROR", "Specset name " + specset_name + " is "
+                "for a topology other than the selected topology to write. Skipping.");
+            continue;
+        }
+
+        if(ovl_mspecies_object_index == 0)
+        {
+            ovl_specset_names[specset_name] = std::make_pair("SPECIES", "");
+            ovl_mspecies_object_index ++;
+        }
+        else
+        {
+            ovl_specset_names[specset_name] = std::make_pair(
+                "SPECIES" + std::to_string(ovl_mspecies_object_index), "");
+            ovl_mspecies_object_index ++;
+        }
+    }
+}
+
+//-----------------------------------------------------------------------------
+void
+overlink_specset_names_to_node(
+    const std::map<std::string, std::pair<std::string, std::string>> &names,
+    Node &node)
+{
+    node.reset();
+
+    for(const auto &entry : names)
+    {
+        Node &node_entry = node.append();
+        node_entry["specset_name"] = entry.first;
+        node_entry["silo_name"] = entry.second.first;
+        node_entry["message"] = entry.second.second;
+    }
+}
+
+//-----------------------------------------------------------------------------
+void
+overlink_specset_names_from_node(
+    const Node &node,
+    std::map<std::string, std::pair<std::string, std::string>> &names)
+{
+    names.clear();
+
+    auto itr = node.children();
+    while(itr.has_next())
+    {
+        const Node &entry = itr.next();
+        names[entry["specset_name"].as_string()] =
+            std::make_pair(entry["silo_name"].as_string(),
+                           entry["message"].as_string());
+    }
+}
+
+//-----------------------------------------------------------------------------
 // only needed for nameschemes in the m domains to n files case
 void
 write_dom2filemap(DBfile *dbfile,
@@ -8979,14 +9090,48 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
         num_files = global_num_domains;
     }
 
-    // generate the bp index - we need it before writing anything to silo
+    int root_file_writer = 0;
+    if(local_num_domains == 0)
+    {
+        root_file_writer = -1;
+    }
+#ifdef CONDUIT_RELAY_IO_MPI_ENABLED
+    // Rank 0 could have an empty domain, so we have to check
+    // to find someone with a data set to write out the root file.
+    Node out;
+    out = local_num_domains;
+    Node rcv;
+
+    mpi::all_gather_using_schema(out, rcv, mpi_comm);
+    root_file_writer = -1;
+    int* res_ptr = (int*)rcv.data_ptr();
+    for(int i = 0; i < par_size; ++i)
+    {
+        if(res_ptr[i] != 0)
+        {
+            root_file_writer = i;
+            break;
+        }
+    }
+
+    MPI_Barrier(mpi_comm);
+#endif
+
+    if(root_file_writer == -1)
+    {
+        // this should not happen. global doms is already 0
+        CONDUIT_WARN("Relay: there are no domains to write out");
+    }
+
+    // generate the bp index - only the root-file writer needs the full result
     Node bp_idx;
 #ifdef CONDUIT_RELAY_IO_MPI_ENABLED
     // Collective call: all ranks must enter, including ranks with no domains.
-    ::conduit::blueprint::mpi::mesh::generate_index(multi_dom,
-                                                    opts_out_mesh_name,
-                                                    bp_idx[opts_out_mesh_name],
-                                                    mpi_comm);
+    ::conduit::blueprint::mpi::mesh::generate_index_root(multi_dom,
+                                                         opts_out_mesh_name,
+                                                         bp_idx[opts_out_mesh_name],
+                                                         root_file_writer,
+                                                         mpi_comm);
 #else
     if(local_num_domains > 0)
     {
@@ -9007,68 +9152,33 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
     // for overlink, independent of the order they appear for a particular domain.
     // TODO test me, specset1 and specset2, specset1 appears first on one dom
     // and second on the other dom.
-    // TODO does this work in parallel?
     if (write_overlink)
     {
-        int ovl_mspecies_object_index = 0;
-        auto specset_itr = bp_idx[opts_out_mesh_name]["specsets"].children();
-        while (specset_itr.has_next())
+#ifdef CONDUIT_RELAY_IO_MPI_ENABLED
+        Node ovl_specset_names_node;
+        if(par_rank == root_file_writer)
         {
-            // these continue cases mirror the error cases in silo_write_specset
-
-            const Node &specset_idx = specset_itr.next();
-            const std::string specset_name = specset_itr.name();
-
-            if (! detail::check_alphanumeric(specset_name))
-            {
-                // non-alphanumeric name
-                ovl_specset_names[specset_name] = std::make_pair(
-                    "ERROR", "Specset name " + specset_name + " contains "
-                    "non-alphanumeric characters. Skipping.");
-                continue;
-            }
-
-            if (! specset_idx.has_child("matset"))
-            {
-                // no linked matset
-                ovl_specset_names[specset_name] = std::make_pair(
-                    "ERROR", "Specset name " + specset_name + " is "
-                    "missing a linked matset. Skipping.");
-                continue;
-            }
-            const std::string linked_matset_name = specset_idx["matset"].as_string();
-
-            if (! bp_idx[opts_out_mesh_name].has_path("matsets/" + linked_matset_name + "/topology"))
-            {
-                // linked matset is invalid or missing topo
-                ovl_specset_names[specset_name] = std::make_pair(
-                    "ERROR", "Specset name " + specset_name + " has "
-                    "an invalid linked matset. Skipping.");
-                continue;
-            }
-            const std::string linked_topo_name = bp_idx[opts_out_mesh_name]["matsets"][linked_matset_name]["topology"].as_string();
-
-            if (linked_topo_name != opts_ovl_topo_name)
-            {
-                // specset is for a different topo
-                ovl_specset_names[specset_name] = std::make_pair(
-                    "ERROR", "Specset name " + specset_name + " is "
-                    "for a topology other than the selected topology to write. Skipping.");
-                continue;
-            }
-
-            if (ovl_mspecies_object_index == 0)
-            {
-                ovl_specset_names[specset_name] = std::make_pair("SPECIES", "");
-                ovl_mspecies_object_index ++;
-            }
-            else
-            {
-                ovl_specset_names[specset_name] = std::make_pair(
-                    "SPECIES" + std::to_string(ovl_mspecies_object_index), "");
-                ovl_mspecies_object_index ++;
-            }
+            generate_overlink_specset_names(bp_idx[opts_out_mesh_name],
+                                            opts_ovl_topo_name,
+                                            ovl_specset_names);
+            overlink_specset_names_to_node(ovl_specset_names,
+                                           ovl_specset_names_node);
         }
+
+        relay::mpi::broadcast_using_schema(ovl_specset_names_node,
+                                           root_file_writer,
+                                           mpi_comm);
+
+        if(par_rank != root_file_writer)
+        {
+            overlink_specset_names_from_node(ovl_specset_names_node,
+                                             ovl_specset_names);
+        }
+#else
+        generate_overlink_specset_names(bp_idx[opts_out_mesh_name],
+                                        opts_ovl_topo_name,
+                                        ovl_specset_names);
+#endif
     }
 
     // new style bp index partition_map
@@ -9788,39 +9898,6 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
                              "Number of species sets must be the same on all domains.");
             }
         }
-    }
-
-    int root_file_writer = 0;
-    if(local_num_domains == 0)
-    {
-        root_file_writer = -1;
-    }
-#ifdef CONDUIT_RELAY_IO_MPI_ENABLED
-    // Rank 0 could have an empty domain, so we have to check
-    // to find someone with a data set to write out the root file.
-    Node out;
-    out = local_num_domains;
-    Node rcv;
-
-    mpi::all_gather_using_schema(out, rcv, mpi_comm);
-    root_file_writer = -1;
-    int* res_ptr = (int*)rcv.data_ptr();
-    for(int i = 0; i < par_size; ++i)
-    {
-        if(res_ptr[i] != 0)
-        {
-            root_file_writer = i;
-            break;
-        }
-    }
-
-    MPI_Barrier(mpi_comm);
-#endif
-
-    if(root_file_writer == -1)
-    {
-        // this should not happen. global doms is already 0
-        CONDUIT_WARN("Relay: there are no domains to write out");
     }
 
     Node global_type_domain_info;

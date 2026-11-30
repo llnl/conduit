@@ -123,14 +123,42 @@ generate_index(const conduit::Node &mesh,
                Node &index_out,
                MPI_Comm comm)
 {
+    generate_index_root(mesh,
+                        ref_path,
+                        index_out,
+                        0,
+                        comm);
+
+    relay::mpi::broadcast_using_schema(index_out,
+                                       0,
+                                       comm);
+}
+
+//-------------------------------------------------------------------------
+void
+generate_index_root(const conduit::Node &mesh,
+                    const std::string &ref_path,
+                    Node &index_out,
+                    int root,
+                    MPI_Comm comm)
+{
     // we need a list of all possible topos, coordsets, etc
     // for the blueprint index in the root file. 
     //
     // across ranks, domains may be sparse
     //  for example: a topo may only exist in one domain
     // so we union all local mesh indices, and then 
-    // se an all gather and union the results together
-    // to create an accurate global index. 
+    // gather and union the results on the selected root
+    // to create an accurate global index.
+
+    int par_size = relay::mpi::size(comm);
+    int par_rank = relay::mpi::rank(comm);
+
+    if(root < 0 || root >= par_size)
+    {
+        CONDUIT_ERROR("blueprint::mpi::mesh::generate_index_root: "
+                      "invalid root rank " << root);
+    }
 
     index_t local_num_domains = blueprint::mesh::number_of_domains(mesh);
     // note: 
@@ -185,13 +213,20 @@ generate_index(const conduit::Node &mesh,
                                                    local_idx);
     }
 
-    relay::mpi::all_gather_using_schema(local_idx,
-                                        gather_idx,
-                                        comm);
+    relay::mpi::gather_using_schema(local_idx,
+                                    gather_idx,
+                                    root,
+                                    comm);
 
-    relay::mpi::all_gather_using_schema(local_matnames_for_matset,
-                                        global_matnames_for_matset,
-                                        comm);
+    relay::mpi::gather_using_schema(local_matnames_for_matset,
+                                    global_matnames_for_matset,
+                                    root,
+                                    comm);
+
+    if(par_rank != root)
+    {
+        return;
+    }
 
     // union all entries into final index that reps
     // all domains

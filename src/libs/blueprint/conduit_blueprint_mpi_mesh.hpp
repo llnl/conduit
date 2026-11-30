@@ -66,6 +66,12 @@ void CONDUIT_BLUEPRINT_API generate_index(const conduit::Node &mesh,
                                           Node &index_out,
                                           MPI_Comm comm);
 
+void CONDUIT_BLUEPRINT_API generate_index_root(const conduit::Node &mesh,
+                                               const std::string &ref_path,
+                                               Node &index_out,
+                                               int root,
+                                               MPI_Comm comm);
+
 //
 //  note: the to_poly methods require a structured grid 
 //        with an adjset
