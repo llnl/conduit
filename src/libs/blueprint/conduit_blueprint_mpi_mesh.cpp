@@ -123,14 +123,29 @@ generate_index(const conduit::Node &mesh,
                Node &index_out,
                MPI_Comm comm)
 {
+    generate_index(mesh,
+                   ref_path,
+                   index_out,
+                   0,
+                   comm);
+}
+
+//-------------------------------------------------------------------------
+void
+generate_index(const conduit::Node &mesh,
+               const std::string &ref_path,
+               Node &index_out,
+               int root,
+               MPI_Comm comm)
+{
     generate_index_root(mesh,
                         ref_path,
                         index_out,
-                        0,
+                        root,
                         comm);
 
     relay::mpi::broadcast_using_schema(index_out,
-                                       0,
+                                       root,
                                        comm);
 }
 

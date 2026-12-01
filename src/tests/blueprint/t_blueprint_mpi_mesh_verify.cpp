@@ -116,6 +116,18 @@ TEST(blueprint_mpi_smoke, ranks_with_no_mesh)
         // all ranks should have index data.
         EXPECT_TRUE(bp_index["mesh"].dtype().is_object());
 
+        // Check index generation using a caller-selected gather/broadcast root.
+        int index_root = static_cast<int>((active_rank + 1) % par_size);
+        conduit::Node bp_index_selected_root;
+        conduit::blueprint::mpi::mesh::generate_index(mesh,
+                                                      "",
+                                                      bp_index_selected_root["mesh"],
+                                                      index_root,
+                                                      MPI_COMM_WORLD);
+
+        // all ranks should have index data.
+        EXPECT_TRUE(bp_index_selected_root["mesh"].dtype().is_object());
+
         conduit::Node domain_to_rank_map;
         conduit::blueprint::mpi::mesh::generate_domain_to_rank_map(mesh,domain_to_rank_map,MPI_COMM_WORLD);
 

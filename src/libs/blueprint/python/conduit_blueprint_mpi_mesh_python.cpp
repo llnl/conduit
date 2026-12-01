@@ -128,7 +128,7 @@ PyBlueprint_MPI_mesh_verify(PyObject *, //self
 
 // doc str
 const char *PyBlueprint_MPI_mesh_generate_index_doc_str =
-"generate_index(mesh, ref_path, dest, comm)\n"
+"generate_index(mesh, ref_path, dest, comm, root=0)\n"
 "\n"
 "Assumes mesh::verify() is True\n"
 "\n"
@@ -138,7 +138,8 @@ const char *PyBlueprint_MPI_mesh_generate_index_doc_str =
 "  mesh: input node (conduit.Node instance)\n"
 "  ref_path: string with reference path to mesh root\n"
 "  dest: output node (conduit.Node instance)\n"
-"  comm: MPI Communicator\n";
+"  comm: MPI Communicator\n"
+"  root: MPI rank that gathers the index before broadcast\n";
 
 // py func
 static PyObject * 
@@ -151,6 +152,7 @@ PyBlueprint_MPI_mesh_generate_index(PyObject *, //self
     const char *ref_path    = NULL;
     PyObject   *py_dest     = NULL;
     Py_ssize_t  mpi_comm_id;
+    int         root        = 0;
 
     // TODO: future also accept mpi4py comm
 
@@ -159,16 +161,18 @@ PyBlueprint_MPI_mesh_generate_index(PyObject *, //self
                                    "ref_path",
                                    "dest",
                                    "comm",
+                                   "root",
                                    NULL};
 
     if (!PyArg_ParseTupleAndKeywords(args,
                                      kwargs,
-                                     "OsOn",
+                                     "OsOn|i",
                                      const_cast<char**>(kwlist),
                                      &py_mesh, 
                                      &ref_path,
                                      &py_dest,
-                                     &mpi_comm_id))
+                                     &mpi_comm_id,
+                                     &root))
     {
         return (NULL);
     }
@@ -212,6 +216,7 @@ PyBlueprint_MPI_mesh_generate_index(PyObject *, //self
         blueprint::mpi::mesh::generate_index(mesh,
                                              std::string(ref_path),
                                              dest,
+                                             root,
                                              comm);
     }
     catch(conduit::Error &e)

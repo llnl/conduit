@@ -66,6 +66,15 @@ void CONDUIT_BLUEPRINT_API generate_index(const conduit::Node &mesh,
                                           Node &index_out,
                                           MPI_Comm comm);
 
+// Like generate_index(mesh, ref_path, index_out, comm), but lets callers
+// choose the MPI rank that gathers the index before broadcasting it to all
+// ranks. Use generate_index_root when only the root rank needs the result.
+void CONDUIT_BLUEPRINT_API generate_index(const conduit::Node &mesh,
+                                          const std::string &ref_path,
+                                          Node &index_out,
+                                          int root,
+                                          MPI_Comm comm);
+
 void CONDUIT_BLUEPRINT_API generate_index_root(const conduit::Node &mesh,
                                                const std::string &ref_path,
                                                Node &index_out,

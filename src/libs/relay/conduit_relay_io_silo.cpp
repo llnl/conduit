@@ -9091,12 +9091,12 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
     }
 
 #ifdef CONDUIT_RELAY_IO_MPI_ENABLED
-    int root_file_writer =
+    const int root_file_writer =
         conduit::relay::mpi::io::blueprint::find_root_file_writer(
             local_num_domains,
             mpi_comm);
 #else
-    int root_file_writer =
+    const int root_file_writer =
         conduit::relay::io::blueprint::find_root_file_writer(
             local_num_domains);
 #endif

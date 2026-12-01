@@ -138,7 +138,11 @@ int
 find_root_file_writer(index_t local_num_domains
                       CONDUIT_RELAY_COMMUNICATOR_ARG(MPI_Comm mpi_comm))
 {
-    int root_file_writer = local_num_domains == 0 ? -1 : 0;
+    int root_file_writer = 0;
+    if (local_num_domains == 0)
+    {
+        root_file_writer = -1;
+    }
 
 #ifdef CONDUIT_RELAY_IO_MPI_ENABLED
     // Rank 0 could have no domains, so choose the first rank with data.
@@ -1620,10 +1624,10 @@ void write_mesh(const Node &mesh,
     }
 
 #ifdef CONDUIT_RELAY_IO_MPI_ENABLED
-    int root_file_writer = find_root_file_writer(local_num_domains,
-                                                 mpi_comm);
+    const int root_file_writer = find_root_file_writer(local_num_domains,
+                                                       mpi_comm);
 #else
-    int root_file_writer = find_root_file_writer(local_num_domains);
+    const int root_file_writer = find_root_file_writer(local_num_domains);
 #endif
 
     if(root_file_writer == -1)
