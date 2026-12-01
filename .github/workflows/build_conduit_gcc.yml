@@ -152,7 +152,7 @@ jobs:
 
     - name: Check Install (cpp fort and py example)
       run: |
-        export PYTHON_EXE=${GITHUB_WORKSPACE}/../tpls/install/python-venv/bin/python3
+        export PYTHON_EXE=${GITHUB_WORKSPACE}/tpls/install/python-venv/bin/python3
         # make sure we can import conduit from python before we try our compiled example
         export PYTHONPATH=${GITHUB_WORKSPACE}/install/python-modules/
         $PYTHON_EXE -c "import conduit;print(conduit.about());"
