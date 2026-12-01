@@ -255,7 +255,7 @@ def proc_steps(steps, config, ctx):
     ctx.print("#-------------------------------------")
     ctx.print_esc("STEPS")
     ctx.print("#-------------------------------------")
-    ctx.print("export GITHUB_WORKSPACE=`pwd`")
+    ctx.print("export GITHUB_WORKSPACE=`pwd`/{0}".format(config["name"]))
     ctx.print('export GITHUB_PATH="${GITHUB_PATH:-$(mktemp)}"')
     ctx.print(GITHUB_PATH_HELPER)
     for s in steps:

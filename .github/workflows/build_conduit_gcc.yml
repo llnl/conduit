@@ -100,7 +100,11 @@ jobs:
     - name: Configure Conduit
       run: |
         echo "**** Configuring Conduit"
-        cmake -S src -B build -C tpls/conduit-config.cmake -DCMAKE_INSTALL_PREFIX=install
+        cmake -S src \
+              -B build \
+              -C tpls/conduit-config.cmake \
+              -DENABLE_TESTS=ON \
+              -DCMAKE_INSTALL_PREFIX=install
 
     - name: Build Conduit
       run: |
