@@ -92,6 +92,11 @@ jobs:
             build_jobs=2 \
             ./scripts/build_conduit/build_conduit.sh
 
+    - name: Echo TPL Config
+      run: |
+        echo "**** Configuring Conduit"
+        cat tpls/conduit-config.cmake
+
     - name: Configure Conduit
       run: |
         echo "**** Configuring Conduit"
@@ -157,8 +162,7 @@ jobs:
         export PYTHONPATH=${GITHUB_WORKSPACE}/install/python-modules/
         $PYTHON_EXE -c "import conduit;print(conduit.about());"
         cd install/examples/conduit/cpp_fort_and_py
-        cmake -DCONDUIT_DIR=${GITHUB_WORKSPACE}/install  -DPYTHON_EXECUTABLE=${PYTHON_EXE} ../
-        cmake -S . -B build
+        cmake -DCONDUIT_DIR=${GITHUB_WORKSPACE}/install  -DPYTHON_EXECUTABLE=${PYTHON_EXE} -S . -B build
         cmake --build build --verbose -j2
         # lets run!
         cd build
