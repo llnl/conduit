@@ -119,6 +119,8 @@ jobs:
 
     - name: Check Install (using with make)
       run: |
+        export CC=/usr/bin/mpicc
+        export CXX=/usr/bin/mpicxx
         cat install/share/conduit/conduit_config.mk
         cd install/examples/conduit/using-with-make
         make
