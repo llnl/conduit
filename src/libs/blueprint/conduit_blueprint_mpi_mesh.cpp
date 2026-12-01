@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <map>
+#include <numeric>
 #include <set>
 #include <tuple>
 #include <vector>
@@ -1721,6 +1722,574 @@ void to_polytopal(const Node &n,
 }
 
 //-------------------------------------------------------------------------
+// The coordset that a domain's topology references, or nullptr if none.
+static const Node *
+topo_coordset(const Node &dom, const std::string &topo_name)
+{
+    const std::string path = "topologies/" + topo_name;
+    return dom.has_path(path) ?
+        bputils::find_reference_node(dom[path], "coordset") : nullptr;
+}
+
+//-------------------------------------------------------------------------
+// Vertex count of a domain's topology, or -1 if it has none.
+static index_t
+topo_vertex_count(const Node &dom, const std::string &topo_name)
+{
+    const Node *cset = topo_coordset(dom, topo_name);
+    return cset ? bputils::coordset::length(*cset) : index_t(-1);
+}
+
+//-------------------------------------------------------------------------
+PolytopalVertexTransfer::PolytopalVertexTransfer(const Node &orig_mesh,
+                                                 const Node &poly_mesh,
+                                                 MPI_Comm comm)
+    : mpi_comm(comm), poly_nverts(-1)
+{
+    const int par_size = relay::mpi::size(comm);
+    const MPI_Datatype mpi_index_t =
+        conduit::relay::mpi::conduit_dtype_to_mpi_dtype(DataType::index_t(1));
+
+    const std::string source_map = "polytopal_source_vertex_ids";
+
+    // Nothing may throw before the first reduction, or the other ranks
+    // would be left waiting in a collective. Problems found locally only
+    // set ok, and every rank raises the error together.
+    int ok = 1;
+    std::string msg;
+    const auto fail = [&ok, &msg] (const std::string &m)
+    {
+        if(ok) { msg = m; }
+        ok = 0;
+    };
+
+    // The source map of this rank's polytopal domain
+    const std::vector<const Node *> poly_doms =
+        ::conduit::blueprint::mesh::domains(poly_mesh);
+    const Node *src_fld = nullptr;
+    if(poly_doms.size() > 1)
+    {
+        fail("poly_mesh has more than one domain on this rank.");
+    }
+    else if(poly_doms.size() == 1)
+    {
+        const Node &pdom = *poly_doms[0];
+        if(!pdom.has_path("fields/" + source_map) ||
+           !pdom.has_path("fields/" + source_map + "/values/domains") ||
+           !pdom.has_path("fields/" + source_map + "/values/ids") ||
+           !pdom.has_path("fields/" + source_map + "/values/ranks"))
+        {
+            fail("poly_mesh has no complete source map field '" +
+                 source_map + "'.");
+        }
+        else
+        {
+            src_fld = &pdom["fields/" + source_map];
+            const Node *topo = bputils::find_reference_node(*src_fld, "topology");
+            const Node *cset = topo ?
+                bputils::find_reference_node(*topo, "coordset") : nullptr;
+            if(cset)
+            {
+                topo_name = (*src_fld)["topology"].as_string();
+                poly_nverts = bputils::coordset::length(*cset);
+            }
+            else
+            {
+                fail("source map field '" + source_map +
+                     "' has no valid topology and coordset.");
+            }
+        }
+    }
+
+    // Group the polytopal vertices by the rank that owns their source
+    std::vector<std::vector<index_t> > dest_by_rank(par_size);
+    std::vector<std::vector<index_t> > req_by_rank(par_size);
+    if(ok && src_fld)
+    {
+        const index_t_accessor doms =
+            (*src_fld)["values/domains"].as_index_t_accessor();
+        const index_t_accessor ids =
+            (*src_fld)["values/ids"].as_index_t_accessor();
+        const index_t_accessor ranks =
+            (*src_fld)["values/ranks"].as_index_t_accessor();
+        if(doms.number_of_elements() != poly_nverts ||
+           ids.number_of_elements() != poly_nverts ||
+           ranks.number_of_elements() != poly_nverts)
+        {
+            fail("source map length does not match the polytopal vertex count.");
+        }
+        for(index_t v = 0; ok && v < poly_nverts; v++)
+        {
+            if(doms[v] < 0 || ids[v] < 0 || ranks[v] < 0 || ranks[v] >= par_size)
+            {
+                fail("polytopal vertex has no valid source in the source map.");
+            }
+            else
+            {
+                dest_by_rank[ranks[v]].push_back(v);
+                req_by_rank[ranks[v]].push_back(doms[v]);
+                req_by_rank[ranks[v]].push_back(ids[v]);
+            }
+        }
+    }
+
+    const int par_rank = relay::mpi::rank(comm);
+
+    // Domain ids and vertex counts of the original mesh, for lookups now and
+    // for detecting a stale plan later. to_polytopal makes a polytopal domain
+    // on every rank that has original domains, so one without is an error.
+    const std::vector<const Node *> orig_doms =
+        ::conduit::blueprint::mesh::domains(orig_mesh);
+    if(!orig_doms.empty() && poly_doms.empty())
+    {
+        fail("this rank has orig_mesh domains but no poly_mesh domain.");
+    }
+    for(size_t d = 0; ok && d < orig_doms.size(); d++)
+    {
+        const Node *odom = orig_doms[d];
+        const index_t nverts = topo_vertex_count(*odom, topo_name);
+        if(topo_name.empty() || nverts < 0 ||
+           !odom->has_path("state/domain_id"))
+        {
+            fail("orig_mesh domain has no state/domain_id or topology '" +
+                 topo_name + "' with a coordset.");
+            break;
+        }
+        orig_info.push_back((*odom)["state/domain_id"].to_index_t());
+        orig_info.push_back(nverts);
+    }
+
+    int global_ok = 1;
+    MPI_Allreduce(&ok, &global_ok, 1, MPI_INT, MPI_MIN, comm);
+    if(!global_ok)
+    {
+        CONDUIT_ERROR("PolytopalVertexTransfer: " <<
+                      (msg.empty() ? "an error was found on another rank." : msg));
+    }
+
+    // Tag for constructor's nonblocking communication
+    const int VTRANSFER_CTOR_TAG = 228100;
+    const int ctor_tag = conduit::relay::mpi::safe_tag(VTRANSFER_CTOR_TAG, comm);
+
+    // Tell each rank which vertices we need from it
+    req_counts.assign(par_size, 0);
+    send_counts.assign(par_size, 0);
+    std::vector<index_t> send_buf;
+    for(int r = 0; r < par_size; r++)
+    {
+        req_counts[r] = static_cast<int>(dest_by_rank[r].size());
+        dest_vertices.insert(dest_vertices.end(),
+                             dest_by_rank[r].begin(), dest_by_rank[r].end());
+        send_buf.insert(send_buf.end(),
+                        req_by_rank[r].begin(), req_by_rank[r].end());
+    }
+    MPI_Alltoall(req_counts.data(), 1, MPI_INT,
+                 send_counts.data(), 1, MPI_INT, comm);
+
+    // Each request is a (domain id, vertex id) pair
+    std::vector<int> send_cnt(par_size), send_dsp(par_size);
+    std::vector<int> recv_cnt(par_size), recv_dsp(par_size);
+    int send_total = 0, recv_total = 0;
+    for(int r = 0; r < par_size; r++)
+    {
+        send_cnt[r] = 2 * req_counts[r];
+        recv_cnt[r] = 2 * send_counts[r];
+        send_dsp[r] = send_total;
+        recv_dsp[r] = recv_total;
+        send_total += send_cnt[r];
+        recv_total += recv_cnt[r];
+    }
+    std::vector<index_t> recv_buf(recv_total);
+
+    // Identify ranks with nonzero send/recv counts (excluding same rank)
+    std::vector<int> recv_peers, send_peers;
+    for(int r = 0; r < par_size; r++)
+    {
+        if(r != par_rank)
+        {
+            if(recv_cnt[r] > 0)
+            {
+                recv_peers.push_back(r);
+            }
+            if(send_cnt[r] > 0)
+            {
+                send_peers.push_back(r);
+            }
+        }
+    }
+
+    // Requests to this rank are copied instead of sent through MPI
+    std::copy_n(send_buf.begin() + send_dsp[par_rank], send_cnt[par_rank],
+                recv_buf.begin() + recv_dsp[par_rank]);
+
+    // Post nonblocking sends and receives only to ranks with nonzero counts
+    std::vector<MPI_Request> pending_reqs(recv_peers.size() + send_peers.size());
+    int req_id = 0;
+
+    // Post all receives first
+    for(int r : recv_peers)
+    {
+        MPI_Irecv(recv_buf.data() + recv_dsp[r],
+                  recv_cnt[r],
+                  mpi_index_t,
+                  r,
+                  ctor_tag,
+                  comm,
+                  &pending_reqs[req_id]);
+        req_id++;
+    }
+
+    // Then post all sends
+    for(int r : send_peers)
+    {
+        MPI_Isend(send_buf.data() + send_dsp[r],
+                  send_cnt[r],
+                  mpi_index_t,
+                  r,
+                  ctor_tag,
+                  comm,
+                  &pending_reqs[req_id]);
+        req_id++;
+    }
+
+    // Wait for all operations to complete
+    if(!pending_reqs.empty())
+    {
+        MPI_Waitall(pending_reqs.size(), pending_reqs.data(), MPI_STATUSES_IGNORE);
+    }
+
+    // Resolve the requested domain ids to local original domains
+    std::map<index_t, index_t> domain_id_to_orig_index;
+    for(size_t i = 0; i < orig_info.size() / 2; i++)
+    {
+        domain_id_to_orig_index[orig_info[2*i]] = static_cast<index_t>(i);
+    }
+    ok = 1;
+    msg.clear();
+    for(size_t k = 0; ok && k < recv_buf.size() / 2; k++)
+    {
+        const auto itr = domain_id_to_orig_index.find(recv_buf[2*k]);
+        if(itr == domain_id_to_orig_index.end() ||
+           recv_buf[2*k+1] >= orig_info[2*itr->second+1])
+        {
+            fail("a requested source vertex is not in orig_mesh.");
+        }
+        else
+        {
+            send_domains.push_back(itr->second);
+            send_ids.push_back(recv_buf[2*k+1]);
+        }
+    }
+    MPI_Allreduce(&ok, &global_ok, 1, MPI_INT, MPI_MIN, comm);
+    if(!global_ok)
+    {
+        CONDUIT_ERROR("PolytopalVertexTransfer: " <<
+                      (msg.empty() ? "an error was found on another rank." : msg));
+    }
+}
+
+//-------------------------------------------------------------------------
+void
+PolytopalVertexTransfer::execute(const Node &orig_mesh,
+                                 const Node &options,
+                                 Node &poly_mesh) const
+{
+    const int par_size = relay::mpi::size(mpi_comm);
+
+    // Nothing may throw before the reduction below, so problems found
+    // locally only set ok.
+    int ok = 1;
+    std::string msg;
+    const auto fail = [&ok, &msg] (const std::string &m)
+    {
+        if(ok) { msg = m; }
+        ok = 0;
+    };
+
+    // The plan is stale if either mesh no longer has the shape it had
+    const std::vector<const Node *> odoms =
+        ::conduit::blueprint::mesh::domains(orig_mesh);
+    const std::vector<Node *> pdoms =
+        ::conduit::blueprint::mesh::domains(poly_mesh);
+    if(pdoms.size() != (poly_nverts < 0 ? 0u : 1u) ||
+       (!pdoms.empty() &&
+        topo_vertex_count(*pdoms[0], topo_name) != poly_nverts) ||
+       odoms.size() * 2 != orig_info.size())
+    {
+        fail("the meshes no longer match the plan, rebuild the plan.");
+    }
+    for(size_t d = 0; ok && d < odoms.size(); d++)
+    {
+        if(!odoms[d]->has_path("state/domain_id") ||
+           (*odoms[d])["state/domain_id"].to_index_t() != orig_info[2*d] ||
+           topo_vertex_count(*odoms[d], topo_name) != orig_info[2*d+1])
+        {
+            fail("the meshes no longer match the plan, rebuild the plan.");
+        }
+    }
+
+    std::vector<std::string> fields;
+    if(options.has_child("fields"))
+    {
+        const Node &nfields = options["fields"];
+        if(nfields.dtype().is_string())
+        {
+            fields.push_back(nfields.as_string());
+        }
+        for(index_t i = 0; i < nfields.number_of_children(); i++)
+        {
+            if(nfields.child(i).dtype().is_string())
+            {
+                fields.push_back(nfields.child(i).as_string());
+            }
+            else
+            {
+                fail("options/fields entries must be strings.");
+            }
+        }
+    }
+    // coordinates also moves the x and y arrays of the explicit coordset
+    bool coords = false;
+    if(options.has_child("coordinates"))
+    {
+        const Node &ncoords = options["coordinates"];
+        coords = ncoords.dtype().is_string() ? ncoords.as_string() == "true" :
+                 (ncoords.dtype().is_number() && ncoords.to_int64() != 0);
+    }
+    if(fields.empty() && !coords)
+    {
+        fail("options/fields lists no fields and coordinates is not set.");
+    }
+    const std::string axes[2] = {"x", "y"};
+    const size_t nf = fields.size();
+    const size_t values_per_vertex = nf + (coords ? 2 : 0); // fields, then the axes
+
+    // Fields to send must be scalar vertex fields on the original domains
+    // that the plan reads from, and coordinates must be explicit.
+    std::vector<char> used(odoms.size(), 0);
+    for(const index_t d : send_domains)
+    {
+        used[d] = 1;
+    }
+    std::vector<std::vector<float64_accessor> > acc(odoms.size());
+    for(size_t d = 0; ok && d < odoms.size(); d++)
+    {
+        for(size_t f = 0; used[d] && ok && f < nf; f++)
+        {
+            const std::string path = "fields/" + fields[f];
+            const Node *fld = odoms[d]->has_path(path) ?
+                &(*odoms[d])[path] : nullptr;
+            if(!fld || !fld->has_child("association") ||
+               (*fld)["association"].as_string() != "vertex" ||
+               !fld->has_child("values"))
+            {
+                fail("orig_mesh has no vertex field '" + fields[f] + "'.");
+                break;
+            }
+            const Node &vals = (*fld)["values"];
+            if(vals.number_of_children() > 0 || !vals.dtype().is_number() ||
+               vals.dtype().number_of_elements() != orig_info[2*d+1])
+            {
+                fail("field '" + fields[f] +
+                     "' must be a scalar vertex field.");
+                break;
+            }
+            acc[d].push_back(vals.as_float64_accessor());
+        }
+        for(size_t a = 0; coords && used[d] && ok && a < 2; a++)
+        {
+            const Node *cset = topo_coordset(*odoms[d], topo_name);
+            if(!cset || !cset->has_child("type") ||
+               (*cset)["type"].as_string() != "explicit" ||
+               !cset->has_path("values/" + axes[a]) ||
+               !(*cset)["values"][axes[a]].dtype().is_number() ||
+               (*cset)["values"][axes[a]].dtype().number_of_elements() !=
+                   orig_info[2*d+1])
+            {
+                fail("coordinates needs an explicit coordset with x and y "
+                     "arrays on every orig_mesh domain.");
+                break;
+            }
+            acc[d].push_back((*cset)["values"][axes[a]].as_float64_accessor());
+        }
+    }
+
+    // The polytopal coordset must have the arrays to write into
+    const Node *pcset = pdoms.empty() ? nullptr :
+        topo_coordset(*pdoms[0], topo_name);
+    for(size_t a = 0; coords && ok && pcset && a < 2; a++)
+    {
+        if(!pcset->has_path("values/" + axes[a]) ||
+           !(*pcset)["values"][axes[a]].dtype().is_number() ||
+           (*pcset)["values"][axes[a]].dtype().number_of_elements() !=
+               poly_nverts)
+        {
+            fail("poly_mesh coordset has no x and y arrays to write to.");
+        }
+    }
+
+    // An existing field of that name on poly_mesh must be a vertex field
+    for(size_t f = 0; ok && !pdoms.empty() && f < nf; f++)
+    {
+        const std::string path = "fields/" + fields[f];
+        if(pdoms[0]->has_path(path) &&
+           (!(*pdoms[0])[path].has_child("association") ||
+            (*pdoms[0])[path]["association"].as_string() != "vertex"))
+        {
+            fail("poly_mesh field '" + fields[f] + "' is not a vertex field.");
+        }
+    }
+
+    // All ranks must agree on ok and on the number of values per vertex
+    int flags[3] = {ok, static_cast<int>(values_per_vertex), -static_cast<int>(values_per_vertex)};
+    MPI_Allreduce(MPI_IN_PLACE, flags, 3, MPI_INT, MPI_MIN, mpi_comm);
+    if(!flags[0] || flags[1] != -flags[2])
+    {
+        CONDUIT_ERROR("PolytopalVertexTransfer::execute: " <<
+                      (!msg.empty() ? msg :
+                       !flags[0] ? "an error was found on another rank." :
+                       "options/fields or coordinates differ between ranks."));
+    }
+
+    // Tag for vertex field transfer nonblocking communication
+    const int VTRANSFER_TAG = 228000;
+    const int tag = conduit::relay::mpi::safe_tag(VTRANSFER_TAG, mpi_comm);
+
+    // Send the requested values, values_per_vertex per request, in plan order
+    std::vector<double> send_buf(send_ids.size() * values_per_vertex);
+    for(size_t k = 0; k < send_ids.size(); k++)
+    {
+        for(size_t c = 0; c < values_per_vertex; c++)
+        {
+            send_buf[k*values_per_vertex + c] = acc[send_domains[k]][c][send_ids[k]];
+        }
+    }
+    std::vector<int> send_cnt(par_size), send_dsp(par_size);
+    std::vector<int> recv_cnt(par_size), recv_dsp(par_size);
+    int send_total = 0, recv_total = 0;
+    for(int r = 0; r < par_size; r++)
+    {
+        send_cnt[r] = static_cast<int>(values_per_vertex) * send_counts[r];
+        recv_cnt[r] = static_cast<int>(values_per_vertex) * req_counts[r];
+        send_dsp[r] = send_total;
+        recv_dsp[r] = recv_total;
+        send_total += send_cnt[r];
+        recv_total += recv_cnt[r];
+    }
+    std::vector<double> recv_buf(recv_total);
+
+    // Identify ranks with nonzero send/recv counts (excluding same rank)
+    const int par_rank = relay::mpi::rank(mpi_comm);
+    std::vector<int> recv_peers, send_peers;
+    for(int r = 0; r < par_size; r++)
+    {
+        if(r != par_rank)
+        {
+            if(recv_cnt[r] > 0)
+            {
+                recv_peers.push_back(r);
+            }
+            if(send_cnt[r] > 0)
+            {
+                send_peers.push_back(r);
+            }
+        }
+    }
+
+    // Values for this rank are copied instead of sent through MPI
+    std::copy_n(send_buf.begin() + send_dsp[par_rank], send_cnt[par_rank],
+                recv_buf.begin() + recv_dsp[par_rank]);
+
+    // Post nonblocking sends and receives only to ranks with nonzero counts
+    std::vector<MPI_Request> pending_reqs(recv_peers.size() + send_peers.size());
+    int req_id = 0;
+
+    // Post all receives first
+    for(int r : recv_peers)
+    {
+        MPI_Irecv(recv_buf.data() + recv_dsp[r],
+                  recv_cnt[r],
+                  MPI_DOUBLE,
+                  r,
+                  tag,
+                  mpi_comm,
+                  &pending_reqs[req_id]);
+        req_id++;
+    }
+
+    // Then post all sends
+    for(int r : send_peers)
+    {
+        MPI_Isend(send_buf.data() + send_dsp[r],
+                  send_cnt[r],
+                  MPI_DOUBLE,
+                  r,
+                  tag,
+                  mpi_comm,
+                  &pending_reqs[req_id]);
+        req_id++;
+    }
+
+    // Wait for all operations to complete
+    if(!pending_reqs.empty())
+    {
+        MPI_Waitall(pending_reqs.size(), pending_reqs.data(), MPI_STATUSES_IGNORE);
+    }
+
+    if(pdoms.empty())
+    {
+        return;
+    }
+
+    // Every polytopal vertex has a source, so every entry is written
+    Node &pdom = *pdoms[0];
+    for(size_t c = 0; c < values_per_vertex; c++)
+    {
+        std::vector<double> vals(poly_nverts);
+        for(size_t j = 0; j < dest_vertices.size(); j++)
+        {
+            vals[dest_vertices[j]] = recv_buf[j*values_per_vertex + c];
+        }
+
+        // The destination is a field's values or an axis of the coordset
+        const bool is_field = c < nf;
+        if(is_field && !pdom.has_path("fields/" + fields[c]))
+        {
+            Node &fld = pdom["fields/" + fields[c]];
+            fld["association"].set("vertex");
+            fld["topology"].set(topo_name);
+            fld["values"].set(vals);
+            continue;
+        }
+
+        // Overwrite an existing array in place, keeping its data type
+        Node &values = is_field ? pdom["fields/" + fields[c] + "/values"] :
+            pdom["coordsets"][pdom["topologies"][topo_name]["coordset"].as_string()]
+                ["values"][axes[c - nf]];
+        if(values.number_of_children() == 0 && values.dtype().is_number() &&
+           values.dtype().number_of_elements() == poly_nverts)
+        {
+            Node src;
+            src.set_external_float64_ptr(vals.data(), poly_nverts);
+            if(values.dtype().is_float64())
+            {
+                values.update(src);
+            }
+            else
+            {
+                Node converted;
+                src.to_data_type(values.dtype().id(), converted);
+                values.update(converted);
+            }
+        }
+        else
+        {
+            values.set(vals);
+        }
+    }
+}
+
+//-------------------------------------------------------------------------
 void to_polygonal(const Node &n,
                   Node &dest,
                   const std::string& name,
@@ -1769,6 +2338,15 @@ void to_polygonal(const Node &n,
     // a vector as the buffer for values of that field shared between the
     // reference and neighbor domains.
     std::map<index_t, std::map<index_t, std::map< std::string, std::vector<double> > > > dom_to_nbr_to_vtxfields;
+
+    // dom_to_nbr_to_idbuffer:
+    // Keyed like the xbuffer/ybuffer maps.  Holds, for each buffer position,
+    // the vertex id within the finer neighbor domain (-1 for placeholders).
+    std::map<index_t, std::map<index_t, std::vector<index_t> > > dom_to_nbr_to_idbuffer;
+
+    const index_t my_rank = relay::mpi::rank(comm);
+    const MPI_Datatype mpi_index_t =
+        conduit::relay::mpi::conduit_dtype_to_mpi_dtype(DataType::index_t(1));
 
     // dom_to_nbr_to_new_vids:
     // Tracks new vertex ids appended to a *coarse* domain during stage 2
@@ -1897,6 +2475,21 @@ void to_polygonal(const Node &n,
             auto &nbr_to_xbuffer = dom_to_nbr_to_xbuffer[domain_id];
             auto &nbr_to_ybuffer = dom_to_nbr_to_ybuffer[domain_id];
             auto &nbr_to_vtxfields = dom_to_nbr_to_vtxfields[domain_id];
+            auto &nbr_to_idbuffer = dom_to_nbr_to_idbuffer[domain_id];
+
+            // Source of each output vertex in the input mesh, written as
+            // the polytopal_source_vertex_ids field.  Original vertices
+            // keep their index.
+            std::vector<index_t> src_domains, src_ids, src_ranks;
+            if (si == 2)
+            {
+                const index_t nverts =
+                    out_cset["values"]["x"].dtype().number_of_elements();
+                src_domains.assign(nverts, domain_id);
+                src_ranks.assign(nverts, my_rank);
+                src_ids.resize(nverts);
+                std::iota(src_ids.begin(), src_ids.end(), index_t(0));
+            }
 
             // Process adjacency sets to find coarse-fine interfaces
             if (dom.has_path("adjsets/adjset/groups"))
@@ -1950,6 +2543,7 @@ void to_polygonal(const Node &n,
                             if (si == 0 && nbr_size < ref_size && !is_domain_local(n, nbr_name))
                             {
                                 std::vector<double> xbuffer, ybuffer;
+                                std::vector<index_t> idbuffer;
                                 std::map< std::string, std::vector<double> > vtxbuffer;
 
                                 const Node &fcoords = (*in_cset)["values"];
@@ -1988,6 +2582,7 @@ void to_polygonal(const Node &n,
                                 {
                                     xbuffer.assign(part_lo, dbl_max);
                                     ybuffer.assign(part_lo, dbl_max);
+                                    idbuffer.assign(part_lo, -1);
 
                                     for (const auto& vnode: in_vtxfields)
                                     {
@@ -2027,6 +2622,7 @@ void to_polygonal(const Node &n,
                                         temp.set_external(y_dtype,
                                                           (void*)y_coords.element_ptr(offset));
                                         ybuffer.push_back(temp.to_double());
+                                        idbuffer.push_back(offset);
                                     }
                                     for (const auto& vnode: in_vtxfields)
                                     {
@@ -2069,6 +2665,7 @@ void to_polygonal(const Node &n,
                                         temp.set_external(y_dtype,
                                                           (void*)y_coords.element_ptr(offset));
                                         ybuffer.push_back(temp.to_double());
+                                        idbuffer.push_back(offset);
                                     }
                                     for (const auto& vnode: in_vtxfields)
                                     {
@@ -2091,6 +2688,7 @@ void to_polygonal(const Node &n,
                                 {
                                     xbuffer.insert(xbuffer.end(), part_hi, dbl_max);
                                     ybuffer.insert(ybuffer.end(), part_hi, dbl_max);
+                                    idbuffer.insert(idbuffer.end(), part_hi, -1);
                                     for (const auto& vnode: in_vtxfields)
                                     {
                                         auto& vbuffer = vtxbuffer[vnode.first];
@@ -2121,6 +2719,12 @@ void to_polygonal(const Node &n,
                                              domain_id,
                                              comm);
                                 }
+                                MPI_Send(&idbuffer[0],
+                                         static_cast<int>(idbuffer.size()),
+                                         mpi_index_t,
+                                         static_cast<int>(nbr_rank),
+                                         static_cast<int>(domain_id),
+                                         comm);
 
                             }
 
@@ -2131,6 +2735,7 @@ void to_polygonal(const Node &n,
                                 auto& xbuffer = nbr_to_xbuffer[nbr_id];
                                 auto& ybuffer = nbr_to_ybuffer[nbr_id];
                                 auto& vtxbuffer = nbr_to_vtxfields[nbr_id];
+                                auto& idbuffer = nbr_to_idbuffer[nbr_id];
 
                                 // If neighbor is non-local, receive
                                 // vertex data from MPI messages.
@@ -2142,6 +2747,7 @@ void to_polygonal(const Node &n,
                                                       nbr_size_i;
                                     xbuffer.resize(buf_size);
                                     ybuffer.resize(buf_size);
+                                    idbuffer.resize(buf_size);
                                     for (auto& vnode: in_vtxfields)
                                     {
                                         vtxbuffer[vnode.first].resize(buf_size);
@@ -2174,6 +2780,13 @@ void to_polygonal(const Node &n,
                                                  comm,
                                                  MPI_STATUS_IGNORE);
                                     }
+                                    MPI_Recv(&idbuffer[0],
+                                             static_cast<int>(idbuffer.size()),
+                                             mpi_index_t,
+                                             static_cast<int>(nbr_rank),
+                                             static_cast<int>(nbr_id),
+                                             comm,
+                                             MPI_STATUS_IGNORE);
 
                                 }
 
@@ -2236,6 +2849,7 @@ void to_polygonal(const Node &n,
 
                                         xbuffer.insert(xbuffer.end(), part_lo, dbl_max);
                                         ybuffer.insert(ybuffer.end(), part_lo, dbl_max);
+                                        idbuffer.insert(idbuffer.end(), part_lo, -1);
                                         for (const auto& vnode: in_vtxfields)
                                         {
                                             auto& vbuffer = vtxbuffer[vnode.first];
@@ -2265,6 +2879,7 @@ void to_polygonal(const Node &n,
                                             index_t offset = joffset+iidx;
                                             xbuffer.push_back(xarray[offset]);
                                             ybuffer.push_back(yarray[offset]);
+                                            idbuffer.push_back(offset);
                                         }
                                     }
 
@@ -2293,6 +2908,7 @@ void to_polygonal(const Node &n,
                                     {
                                         xbuffer.insert(xbuffer.end(), part_hi, dbl_max);
                                         ybuffer.insert(ybuffer.end(), part_hi, dbl_max);
+                                        idbuffer.insert(idbuffer.end(), part_hi, -1);
                                         for (const auto& vnode: in_vtxfields)
                                         {
                                             auto& vbuffer = vtxbuffer[vnode.first];
@@ -2320,6 +2936,9 @@ void to_polygonal(const Node &n,
                                 auto& xbuffer = nbr_to_xbuffer[nbr_id];
                                 auto& ybuffer = nbr_to_ybuffer[nbr_id];
                                 auto& vtxbuffer = nbr_to_vtxfields[nbr_id];
+                                auto& idbuffer = nbr_to_idbuffer[nbr_id];
+                                const index_t src_rank = is_domain_local(n, nbr_name) ?
+                                    my_rank : group["rank"].to_index_t();
 
                                 const index_t added = (
                                     (nbr_size_j == 1) ? (xbuffer.size() - ref_size_i) : (
@@ -2488,6 +3107,9 @@ void to_polygonal(const Node &n,
                                     const index_t ni = appended_idx[ai];
                                     new_x.push_back(xbuffer[ni]);
                                     new_y.push_back(ybuffer[ni]);
+                                    src_domains.push_back(nbr_id);
+                                    src_ids.push_back(idbuffer[ni]);
+                                    src_ranks.push_back(src_rank);
                                 }
 
                                 out_cset["values"]["x"].set(new_x);
@@ -2548,6 +3170,13 @@ void to_polygonal(const Node &n,
                 dest_dom["state"].set(dom["state"]);
                 dest_dom["topologies"][name]["coordset"].set(dom["topologies"][name]["coordset"]);
 
+                Node &src_fld = dest_dom["fields/polytopal_source_vertex_ids"];
+                src_fld["association"].set("vertex");
+                src_fld["topology"].set(name);
+                src_fld["values/domains"].set(src_domains);
+                src_fld["values/ids"].set(src_ids);
+                src_fld["values/ranks"].set(src_ranks);
+
                 Node& out_topo = dest_dom["topologies"][name];
                 out_topo["type"].set("unstructured");
                 out_topo["elements/shape"].set("polygonal");
@@ -2589,7 +3218,6 @@ void to_polygonal(const Node &n,
                 // based on the input structured adjset windows.
                 if(dom.has_path("adjsets/adjset/groups"))
                 {
-                    const index_t my_rank = relay::mpi::rank(comm);
                     const index_t niwidth = iwidth + 1;
                     const index_t num_verts =
                         out_cset["values"]["x"].dtype().number_of_elements();

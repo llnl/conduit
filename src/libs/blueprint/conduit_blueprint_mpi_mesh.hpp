@@ -86,6 +86,44 @@ void CONDUIT_BLUEPRINT_API to_polytopal(const conduit::Node &n,
                                         const std::string& name,
                                         MPI_Comm comm);
 
+//-----------------------------------------------------------------------------
+/// description:
+///   PolytopalVertexTransfer builds, once, a plan for refreshing vertex
+///   fields on a mesh made by to_polytopal from the mesh passed to
+///   to_polytopal. The plan uses the polytopal_source_vertex_ids field that
+///   to_polytopal adds. The constructor is collective over comm. The plan is
+///   only valid until either mesh is rebuilt.
+//-----------------------------------------------------------------------------
+class CONDUIT_BLUEPRINT_API PolytopalVertexTransfer
+{
+public:
+    PolytopalVertexTransfer(const conduit::Node &orig_mesh,
+                            const conduit::Node &poly_mesh,
+                            MPI_Comm comm);
+
+    /// Collective over the plan's communicator. options["fields"] lists the
+    /// scalar vertex fields to copy this call, and it may differ on every
+    /// call but must be the same on every rank. An existing field on
+    /// poly_mesh is overwritten and a missing one is created as float64.
+    /// options["coordinates"] = "true" also copies the x and y arrays of the
+    /// explicit coordset of orig_mesh into the coordset of poly_mesh, and
+    /// then options["fields"] may be absent.
+    void execute(const conduit::Node &orig_mesh,
+                 const conduit::Node &options,
+                 conduit::Node &poly_mesh) const;
+
+private:
+    MPI_Comm                mpi_comm;
+    std::string             topo_name;    // polytopal topology name
+    index_t                 poly_nverts;   // polytopal vertices, -1 if no domain
+    std::vector<index_t>    orig_info;     // {domain id, vertex count} pairs
+    std::vector<int>        req_counts;    // vertices requested from each rank
+    std::vector<int>        send_counts;   // vertices each rank requests of us (we send)
+    std::vector<index_t>    dest_vertices; // polytopal vertex per request
+    std::vector<index_t>    send_domains;  // position in orig_info per send
+    std::vector<index_t>    send_ids;      // vertex id per send entry
+};
+
 
 //-------------------------------------------------------------------------
 void CONDUIT_BLUEPRINT_API generate_domain_to_rank_map(
