@@ -447,6 +447,7 @@ cmake -S ${silo_src_dir} -B ${silo_build_dir} ${cmake_compiler_settings} \
   -DCMAKE_BUILD_TYPE=${build_config} \
   -DCMAKE_INSTALL_PREFIX=${silo_install_dir} \
   -DSILO_ENABLE_SHARED=${build_shared_libs} \
+  -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
   -DCMAKE_C_FLAGS=-Doff64_t=off_t \
   -DSILO_ENABLE_HDF5=ON \
   -DSILO_ENABLE_TESTS=OFF \
