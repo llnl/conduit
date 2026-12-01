@@ -43,10 +43,11 @@ module conduit_blueprint_mesh
         subroutine c_conduit_blueprint_mesh_generate_index(cmesh,ref_path,num_domains,cindex_dest) &
                 bind(C, name="conduit_blueprint_mesh_generate_index")
             use iso_c_binding
+            use conduit, only : CONDUIT_INDEX_KIND
             implicit none
             type(C_PTR), value, intent(IN) :: cmesh
             character(kind=C_CHAR), intent(IN) :: ref_path(*)
-            integer(C_SIZE_T), value, intent(in) :: num_domains
+            integer(CONDUIT_INDEX_KIND), value, intent(in) :: num_domains
             type(C_PTR), value, intent(IN) :: cindex_dest
         end subroutine c_conduit_blueprint_mesh_generate_index
 
@@ -64,11 +65,12 @@ module conduit_blueprint_mesh
         subroutine c_conduit_blueprint_mesh_examples_braid(mesh_type,nx,ny,nz,cdest) &
                 bind(C, name="conduit_blueprint_mesh_examples_braid")
             use iso_c_binding
+            use conduit, only : CONDUIT_INDEX_KIND
             implicit none
             character(kind=C_CHAR), intent(IN) :: mesh_type(*)
-            integer(C_SIZE_T), value, intent(in) :: nx
-            integer(C_SIZE_T), value, intent(in) :: ny
-            integer(C_SIZE_T), value, intent(in) :: nz
+            integer(CONDUIT_INDEX_KIND), value, intent(in) :: nx
+            integer(CONDUIT_INDEX_KIND), value, intent(in) :: ny
+            integer(CONDUIT_INDEX_KIND), value, intent(in) :: nz
             type(C_PTR), value, intent(IN) :: cdest
         end subroutine c_conduit_blueprint_mesh_examples_braid
 
@@ -100,10 +102,11 @@ module conduit_blueprint_mesh
          !---------------------------------------------------------------------
          subroutine conduit_blueprint_mesh_generate_index(cmesh,ref_path,num_domains,cindex_dest)
              use iso_c_binding
+             use conduit, only : CONDUIT_INDEX_KIND
              implicit none
              type(C_PTR), value, intent(IN) :: cmesh
              character(*), intent(IN) :: ref_path
-             integer(C_SIZE_T), value, intent(in) :: num_domains
+             integer(CONDUIT_INDEX_KIND), value, intent(in) :: num_domains
              type(C_PTR), value, intent(IN) :: cindex_dest
              !---
              call c_conduit_blueprint_mesh_generate_index(cmesh, &
@@ -126,11 +129,12 @@ module conduit_blueprint_mesh
          !---------------------------------------------------------------------
          subroutine conduit_blueprint_mesh_examples_braid(mesh_type,nx,ny,nz,cdest)
              use iso_c_binding
+             use conduit, only : CONDUIT_INDEX_KIND
              implicit none
              character(*), intent(IN) :: mesh_type
-             integer(C_SIZE_T), value, intent(in) :: nx
-             integer(C_SIZE_T), value, intent(in) :: ny
-             integer(C_SIZE_T), value, intent(in) :: nz
+             integer(CONDUIT_INDEX_KIND), value, intent(in) :: nx
+             integer(CONDUIT_INDEX_KIND), value, intent(in) :: ny
+             integer(CONDUIT_INDEX_KIND), value, intent(in) :: nz
              type(C_PTR), value, intent(IN) :: cdest
              !---
              call c_conduit_blueprint_mesh_examples_braid(trim(mesh_type) // C_NULL_CHAR, &

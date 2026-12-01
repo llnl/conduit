@@ -11,6 +11,7 @@ and this project aspires to adhere to [Semantic Versioning](https://semver.org/s
 #### General
 
 #### Conduit
+- Added `CONDUIT_INDEX_KIND` to the Fortran `conduit` module, the integer kind of `conduit_index_t`.
 
 #### Blueprint
 
@@ -35,6 +36,7 @@ and this project aspires to adhere to [Semantic Versioning](https://semver.org/s
 #### Conduit
 - Fixed the `data` argument of the Fortran `set_external` APIs (`conduit_node_set_external_*_ptr`, `conduit_node_set_path_external_*_ptr`, their `_detailed` variants, and the `node` object's `set_external_*_ptr` and `set_path_external_*_ptr`), which the node keeps referring to: it now has the `target` attribute, and is `intent(inout)` instead of `intent(out)` in the `node` object's methods, as the node reads and may write `data`. Without `target`, compilers may assume that the node cannot access `data` after the call, e.g. GCC 15 with `-O3` dropped writes to `data` that the node reads later. Arrays passed to these APIs should also be declared with `target`, and must be contiguous: for a non-contiguous array section, the compiler may pass a temporary copy, which the node would keep referring to after the call.
 - Fixed the `data` argument of the Fortran `node` object's `set_*_ptr` and `set_path_*_ptr` methods, which copy `data`: it is `intent(in)` instead of `intent(out)`.
+- Fixed the integer kind of the `conduit_index_t` arguments and results of the Fortran APIs, including Blueprint's: they were `integer(C_SIZE_T)`, which differs from `conduit_index_t` on 32-bit platforms, or the default integer kind, which truncated the results of `conduit_datatype_id`, `_number_of_elements`, `_offset`, `_stride`, `_element_bytes`, `_endianness` and `_element_index` to 32 bits. They now use `CONDUIT_INDEX_KIND`, so `conduit_datatype_element_index` now takes a 64-bit `idx`, too.
 
 #### Blueprint
 

@@ -11,7 +11,7 @@
 !------------------------------------------------------------------------------
 module conduit
 !------------------------------------------------------------------------------
-    use, intrinsic :: iso_c_binding, only : C_PTR
+    use, intrinsic :: iso_c_binding, only : C_PTR, C_INT32_T, C_INT64_T
     implicit none
 
     !--------------------------------------------------------------------------
@@ -80,6 +80,8 @@ module conduit
 
     ! conduit_index_t as defined in c
     integer, parameter :: CONDUIT_INDEX_ID = F_CONDUIT_INDEX_ID
+    ! integer kind of conduit_index_t
+    integer, parameter :: CONDUIT_INDEX_KIND = F_CONDUIT_INDEX_KIND
 
 
     !--------------------------------------------------------------------------
@@ -157,7 +159,7 @@ module conduit
            use iso_c_binding
            implicit none
            type(C_PTR), value, intent(IN) :: cnode
-           integer(C_SIZE_T), value, intent(in) :: idx
+           integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: idx
            type(C_PTR) :: res
        end function conduit_node_child
 
@@ -208,7 +210,7 @@ module conduit
         use iso_c_binding
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
-        integer(C_SIZE_T) :: res
+        integer(F_CONDUIT_INDEX_KIND) :: res
     end function conduit_node_number_of_elements
 
     !--------------------------------------------------------------------------
@@ -217,7 +219,7 @@ module conduit
          use iso_c_binding
          implicit none
          type(C_PTR), value, intent(IN) :: cnode
-         integer(C_SIZE_T) :: res
+         integer(F_CONDUIT_INDEX_KIND) :: res
      end function conduit_node_number_of_children
      
      !--------------------------------------------------------------------------
@@ -245,7 +247,7 @@ module conduit
            use iso_c_binding
            implicit none
            type(C_PTR), value, intent(IN) :: cnode
-           integer(C_SIZE_T), value, intent(in) :: idx
+           integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: idx
       end subroutine conduit_node_remove_child
 
       !--------------------------------------------------------------------------
@@ -292,7 +294,7 @@ module conduit
            use iso_c_binding
            implicit none
            type(C_PTR), value, intent(IN) :: cnode
-           integer(C_SIZE_T) :: res
+           integer(F_CONDUIT_INDEX_KIND) :: res
        end function conduit_node_total_strided_bytes
 
        !--------------------------------------------------------------------------
@@ -301,7 +303,7 @@ module conduit
            use iso_c_binding
            implicit none
            type(C_PTR), value, intent(IN) :: cnode
-           integer(C_SIZE_T) :: res
+           integer(F_CONDUIT_INDEX_KIND) :: res
        end function conduit_node_total_bytes_allocated
 
        !--------------------------------------------------------------------------
@@ -310,7 +312,7 @@ module conduit
            use iso_c_binding
            implicit none
            type(C_PTR), value, intent(IN) :: cnode
-           integer(C_SIZE_T) :: res
+           integer(F_CONDUIT_INDEX_KIND) :: res
        end function conduit_node_total_bytes_compact
 
        !--------------------------------------------------------------------------
@@ -584,7 +586,7 @@ module conduit
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
         integer(4), intent (IN), dimension (*) :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
     end subroutine conduit_node_set_int32_ptr
 
     !--------------------------------------------------------------------------
@@ -594,7 +596,7 @@ module conduit
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
         integer(4), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
     end subroutine conduit_node_set_external_int32_ptr
 
     !--------------------------------------------------------------------------
@@ -605,11 +607,11 @@ module conduit
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
         integer(4), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
-        integer(C_SIZE_T), value, intent(in) :: offset
-        integer(C_SIZE_T), value, intent(in) :: stride
-        integer(C_SIZE_T), value, intent(in) :: element_bytes
-        integer(C_SIZE_T), value, intent(in) :: endianness
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: offset
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: stride
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: element_bytes
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: endianness
     end subroutine conduit_node_set_external_int32_ptr_detailed
 
     !--------------------------------------------------------------------------
@@ -634,7 +636,7 @@ module conduit
         type(C_PTR), value, intent(IN) :: cnode
         character(kind=C_CHAR), intent(IN) :: path(*)
         integer(4), intent (IN), dimension (*) :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
     end subroutine c_conduit_node_set_path_int32_ptr
     
     
@@ -646,7 +648,7 @@ module conduit
         type(C_PTR), value, intent(IN) :: cnode
         character(kind=C_CHAR), intent(IN) :: path(*)
         integer(4), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
     end subroutine c_conduit_node_set_path_external_int32_ptr
 
     !--------------------------------------------------------------------------
@@ -658,11 +660,11 @@ module conduit
         type(C_PTR), value, intent(IN) :: cnode
         character(kind=C_CHAR), intent(IN) :: path(*)
         integer(4), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
-        integer(C_SIZE_T), value, intent(in) :: offset
-        integer(C_SIZE_T), value, intent(in) :: stride
-        integer(C_SIZE_T), value, intent(in) :: element_bytes
-        integer(C_SIZE_T), value, intent(in) :: endianness
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: offset
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: stride
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: element_bytes
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: endianness
     end subroutine c_conduit_node_set_path_external_int32_ptr_detailed
 
 
@@ -744,7 +746,7 @@ module conduit
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
         integer(8), intent (IN), dimension (*) :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
     end subroutine conduit_node_set_int64_ptr
 
     !--------------------------------------------------------------------------
@@ -754,7 +756,7 @@ module conduit
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
         integer(8), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
     end subroutine conduit_node_set_external_int64_ptr
 
     !--------------------------------------------------------------------------
@@ -765,11 +767,11 @@ module conduit
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
         integer(8), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
-        integer(C_SIZE_T), value, intent(in) :: offset
-        integer(C_SIZE_T), value, intent(in) :: stride
-        integer(C_SIZE_T), value, intent(in) :: element_bytes
-        integer(C_SIZE_T), value, intent(in) :: endianness
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: offset
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: stride
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: element_bytes
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: endianness
     end subroutine conduit_node_set_external_int64_ptr_detailed
 
     !--------------------------------------------------------------------------
@@ -794,7 +796,7 @@ module conduit
         type(C_PTR), value, intent(IN) :: cnode
         character(kind=C_CHAR), intent(IN) :: path(*)
         integer(8), intent (IN), dimension (*) :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
     end subroutine c_conduit_node_set_path_int64_ptr
     
     
@@ -806,7 +808,7 @@ module conduit
         type(C_PTR), value, intent(IN) :: cnode
         character(kind=C_CHAR), intent(IN) :: path(*)
         integer(8), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
     end subroutine c_conduit_node_set_path_external_int64_ptr
     
 
@@ -819,11 +821,11 @@ module conduit
         type(C_PTR), value, intent(IN) :: cnode
         character(kind=C_CHAR), intent(IN) :: path(*)
         integer(8), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
-        integer(C_SIZE_T), value, intent(in) :: offset
-        integer(C_SIZE_T), value, intent(in) :: stride
-        integer(C_SIZE_T), value, intent(in) :: element_bytes
-        integer(C_SIZE_T), value, intent(in) :: endianness
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: offset
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: stride
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: element_bytes
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: endianness
     end subroutine c_conduit_node_set_path_external_int64_ptr_detailed
     !--------------------------------------------------------------------------
     ! int64 as
@@ -904,7 +906,7 @@ module conduit
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
         real(4), intent (IN), dimension (*) :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
     end subroutine conduit_node_set_float32_ptr
 
     !--------------------------------------------------------------------------
@@ -914,7 +916,7 @@ module conduit
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
         real(4), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
     end subroutine conduit_node_set_external_float32_ptr
 
     !--------------------------------------------------------------------------
@@ -925,11 +927,11 @@ module conduit
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
         real(4), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
-        integer(C_SIZE_T), value, intent(in) :: offset
-        integer(C_SIZE_T), value, intent(in) :: stride
-        integer(C_SIZE_T), value, intent(in) :: element_bytes
-        integer(C_SIZE_T), value, intent(in) :: endianness
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: offset
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: stride
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: element_bytes
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: endianness
     end subroutine conduit_node_set_external_float32_ptr_detailed
 
     !--------------------------------------------------------------------------
@@ -954,7 +956,7 @@ module conduit
         type(C_PTR), value, intent(IN) :: cnode
         character(kind=C_CHAR), intent(IN) :: path(*)
         real(4), intent (IN), dimension (*) :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
     end subroutine c_conduit_node_set_path_float32_ptr
     
     
@@ -966,7 +968,7 @@ module conduit
         type(C_PTR), value, intent(IN) :: cnode
         character(kind=C_CHAR), intent(IN) :: path(*)
         real(4), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
     end subroutine c_conduit_node_set_path_external_float32_ptr
     
 
@@ -979,11 +981,11 @@ module conduit
         type(C_PTR), value, intent(IN) :: cnode
         character(kind=C_CHAR), intent(IN) :: path(*)
         real(4), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
-        integer(C_SIZE_T), value, intent(in) :: offset
-        integer(C_SIZE_T), value, intent(in) :: stride
-        integer(C_SIZE_T), value, intent(in) :: element_bytes
-        integer(C_SIZE_T), value, intent(in) :: endianness
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: offset
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: stride
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: element_bytes
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: endianness
     end subroutine c_conduit_node_set_path_external_float32_ptr_detailed
     !--------------------------------------------------------------------------
     ! float32 as
@@ -1064,7 +1066,7 @@ module conduit
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
         real(8), intent (IN), dimension (*) :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
     end subroutine conduit_node_set_float64_ptr
 
     !--------------------------------------------------------------------------
@@ -1074,7 +1076,7 @@ module conduit
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
         real(8), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
     end subroutine conduit_node_set_external_float64_ptr
 
     !--------------------------------------------------------------------------
@@ -1085,11 +1087,11 @@ module conduit
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
         real(8), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
-        integer(C_SIZE_T), value, intent(in) :: offset
-        integer(C_SIZE_T), value, intent(in) :: stride
-        integer(C_SIZE_T), value, intent(in) :: element_bytes
-        integer(C_SIZE_T), value, intent(in) :: endianness
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: offset
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: stride
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: element_bytes
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: endianness
     end subroutine conduit_node_set_external_float64_ptr_detailed
 
     !--------------------------------------------------------------------------
@@ -1114,7 +1116,7 @@ module conduit
         type(C_PTR), value, intent(IN) :: cnode
         character(kind=C_CHAR), intent(IN) :: path(*)
         real(8), intent (IN), dimension (*) :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
     end subroutine c_conduit_node_set_path_float64_ptr
     
     
@@ -1126,7 +1128,7 @@ module conduit
         type(C_PTR), value, intent(IN) :: cnode
         character(kind=C_CHAR), intent(IN) :: path(*)
         real(8), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
     end subroutine c_conduit_node_set_path_external_float64_ptr
 
 
@@ -1139,11 +1141,11 @@ module conduit
         type(C_PTR), value, intent(IN) :: cnode
         character(kind=C_CHAR), intent(IN) :: path(*)
         real(8), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
-        integer(C_SIZE_T), value, intent(in) :: offset
-        integer(C_SIZE_T), value, intent(in) :: stride
-        integer(C_SIZE_T), value, intent(in) :: element_bytes
-        integer(C_SIZE_T), value, intent(in) :: endianness
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: offset
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: stride
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: element_bytes
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: endianness
     end subroutine c_conduit_node_set_path_external_float64_ptr_detailed
 
 
@@ -1330,7 +1332,7 @@ module conduit
          use iso_c_binding
          implicit none
          type(C_PTR), value, intent(IN) :: cdatatype
-         integer(kind(F_CONDUIT_INDEX_ID)) :: res
+         integer(F_CONDUIT_INDEX_KIND) :: res
     end function conduit_datatype_id
     
     !--------------------------------------------------------------------------
@@ -1356,7 +1358,7 @@ module conduit
          use iso_c_binding
          implicit none
          type(C_PTR), value, intent(IN) :: cdatatype
-         integer(kind(F_CONDUIT_INDEX_ID)) :: res
+         integer(F_CONDUIT_INDEX_KIND) :: res
     end function conduit_datatype_number_of_elements
 
     !--------------------------------------------------------------------------
@@ -1365,7 +1367,7 @@ module conduit
          use iso_c_binding
          implicit none
          type(C_PTR), value, intent(IN) :: cdatatype
-         integer(kind(F_CONDUIT_INDEX_ID)) :: res
+         integer(F_CONDUIT_INDEX_KIND) :: res
     end function conduit_datatype_offset
     
     !--------------------------------------------------------------------------
@@ -1374,7 +1376,7 @@ module conduit
          use iso_c_binding
          implicit none
          type(C_PTR), value, intent(IN) :: cdatatype
-         integer(kind(F_CONDUIT_INDEX_ID)) :: res
+         integer(F_CONDUIT_INDEX_KIND) :: res
     end function conduit_datatype_stride
     
     !--------------------------------------------------------------------------
@@ -1383,7 +1385,7 @@ module conduit
          use iso_c_binding
          implicit none
          type(C_PTR), value, intent(IN) :: cdatatype
-         integer(kind(F_CONDUIT_INDEX_ID)) :: res
+         integer(F_CONDUIT_INDEX_KIND) :: res
     end function conduit_datatype_element_bytes
     
     !--------------------------------------------------------------------------
@@ -1392,7 +1394,7 @@ module conduit
          use iso_c_binding
          implicit none
          type(C_PTR), value, intent(IN) :: cdatatype
-         integer(kind(F_CONDUIT_INDEX_ID)) :: res
+         integer(F_CONDUIT_INDEX_KIND) :: res
     end function conduit_datatype_endianness
     
     !--------------------------------------------------------------------------
@@ -1401,8 +1403,8 @@ module conduit
          use iso_c_binding
          implicit none
          type(C_PTR), value, intent(IN) :: cdatatype
-         integer(kind(F_CONDUIT_INDEX_ID)), value, intent(IN) :: idx
-         integer(kind(F_CONDUIT_INDEX_ID)) :: res
+         integer(F_CONDUIT_INDEX_KIND), value, intent(IN) :: idx
+         integer(F_CONDUIT_INDEX_KIND) :: res
     end function conduit_datatype_element_index
 
 
@@ -2050,7 +2052,7 @@ contains
         type(C_PTR), value, intent(IN) :: cnode
         character(*), intent(IN) :: path
         integer(4), intent (IN), dimension (*) :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
         !---
         call c_conduit_node_set_path_int32_ptr(cnode, trim(path) // C_NULL_CHAR, data, num_elements)
     end subroutine conduit_node_set_path_int32_ptr
@@ -2062,7 +2064,7 @@ contains
         type(C_PTR), value, intent(IN) :: cnode
         character(*), intent(IN) :: path
         integer(4), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
         !---
         call c_conduit_node_set_path_external_int32_ptr(cnode, trim(path) // C_NULL_CHAR, data, num_elements)
     end subroutine conduit_node_set_path_external_int32_ptr
@@ -2075,11 +2077,11 @@ contains
         type(C_PTR), value, intent(IN) :: cnode
         character(*), intent(IN) :: path
         integer(4), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
-        integer(C_SIZE_T), value, intent(in) :: offset
-        integer(C_SIZE_T), value, intent(in) :: stride
-        integer(C_SIZE_T), value, intent(in) :: element_bytes
-        integer(C_SIZE_T), value, intent(in) :: endianness
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: offset
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: stride
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: element_bytes
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: endianness
         !---
         call c_conduit_node_set_path_external_int32_ptr_detailed(cnode, trim(path) // C_NULL_CHAR, data, &
         num_elements, offset, stride, element_bytes, endianness)
@@ -2102,7 +2104,7 @@ contains
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
         integer(4), pointer :: f_out(:)
-        integer(C_SIZE_T) :: n
+        integer(F_CONDUIT_INDEX_KIND) :: n
         type(C_PTR) :: int32_c_ptr
         !---
         n = conduit_node_number_of_elements(cnode)
@@ -2143,7 +2145,7 @@ contains
         type(C_PTR), value, intent(IN) :: cnode
         character(*), intent(IN) :: path
         integer(8), intent (IN), dimension (*) :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
         !---
         call c_conduit_node_set_path_int64_ptr(cnode, trim(path) // C_NULL_CHAR, data, num_elements)
     end subroutine conduit_node_set_path_int64_ptr
@@ -2155,7 +2157,7 @@ contains
         type(C_PTR), value, intent(IN) :: cnode
         character(*), intent(IN) :: path
         integer(8), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
         !---
         call c_conduit_node_set_path_external_int64_ptr(cnode, trim(path) // C_NULL_CHAR, data, num_elements)
     end subroutine conduit_node_set_path_external_int64_ptr
@@ -2169,11 +2171,11 @@ contains
         type(C_PTR), value, intent(IN) :: cnode
         character(*), intent(IN) :: path
         integer(8), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
-        integer(C_SIZE_T), value, intent(in) :: offset
-        integer(C_SIZE_T), value, intent(in) :: stride
-        integer(C_SIZE_T), value, intent(in) :: element_bytes
-        integer(C_SIZE_T), value, intent(in) :: endianness
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: offset
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: stride
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: element_bytes
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: endianness
         !---
         call c_conduit_node_set_path_external_int64_ptr_detailed(cnode, trim(path) // C_NULL_CHAR, data,&
         num_elements, offset, stride, element_bytes,endianness)
@@ -2197,7 +2199,7 @@ contains
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
         integer(8), pointer :: f_out(:)
-        integer(C_SIZE_T) :: n
+        integer(F_CONDUIT_INDEX_KIND) :: n
         type(C_PTR) :: int64_c_ptr
         !---
         n = conduit_node_number_of_elements(cnode)
@@ -2239,7 +2241,7 @@ contains
         type(C_PTR), value, intent(IN) :: cnode
         character(*), intent(IN) :: path
         real(4), intent (IN), dimension (*) :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
         !---
         call c_conduit_node_set_path_float32_ptr(cnode, trim(path) // C_NULL_CHAR, data, num_elements)
     end subroutine conduit_node_set_path_float32_ptr
@@ -2251,7 +2253,7 @@ contains
         type(C_PTR), value, intent(IN) :: cnode
         character(*), intent(IN) :: path
         real(4), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
         !---
         call c_conduit_node_set_path_external_float32_ptr(cnode, trim(path) // C_NULL_CHAR, data, num_elements)
     end subroutine conduit_node_set_path_external_float32_ptr
@@ -2264,11 +2266,11 @@ contains
         type(C_PTR), value, intent(IN) :: cnode
         character(*), intent(IN) :: path
         real(4), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
-        integer(C_SIZE_T), value, intent(in) :: offset
-        integer(C_SIZE_T), value, intent(in) :: stride
-        integer(C_SIZE_T), value, intent(in) :: element_bytes
-        integer(C_SIZE_T), value, intent(in) :: endianness
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: offset
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: stride
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: element_bytes
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: endianness
         !---
         call c_conduit_node_set_path_external_float32_ptr_detailed(cnode, trim(path) // C_NULL_CHAR, data, &
         num_elements, offset, stride, element_bytes,endianness)
@@ -2292,7 +2294,7 @@ contains
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
         real(4), pointer :: f_out(:)
-        integer(C_SIZE_T) :: n
+        integer(F_CONDUIT_INDEX_KIND) :: n
         type(C_PTR) :: float32_c_ptr
         !---
         n = conduit_node_number_of_elements(cnode)
@@ -2335,7 +2337,7 @@ contains
         type(C_PTR), value, intent(IN) :: cnode
         character(*), intent(IN) :: path
         real(8), intent (IN), dimension (*) :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
         !---
         call c_conduit_node_set_path_float64_ptr(cnode, trim(path) // C_NULL_CHAR, data, num_elements)
     end subroutine conduit_node_set_path_float64_ptr
@@ -2347,7 +2349,7 @@ contains
         type(C_PTR), value, intent(IN) :: cnode
         character(*), intent(IN) :: path
         real(8), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
         !---
         call c_conduit_node_set_path_external_float64_ptr(cnode, trim(path) // C_NULL_CHAR, data, num_elements)
     end subroutine conduit_node_set_path_external_float64_ptr
@@ -2361,11 +2363,11 @@ contains
         type(C_PTR), value, intent(IN) :: cnode
         character(*), intent(IN) :: path
         real(8), intent (IN), dimension (*), target :: data
-        integer(C_SIZE_T), value, intent(in) :: num_elements
-        integer(C_SIZE_T), value, intent(in) :: offset
-        integer(C_SIZE_T), value, intent(in) :: stride
-        integer(C_SIZE_T), value, intent(in) :: element_bytes
-        integer(C_SIZE_T), value, intent(in) :: endianness
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: num_elements
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: offset
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: stride
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: element_bytes
+        integer(F_CONDUIT_INDEX_KIND), value, intent(in) :: endianness
         !---
         call c_conduit_node_set_path_external_float64_ptr_detailed(cnode, trim(path) // C_NULL_CHAR, data, &
         num_elements, offset, stride, element_bytes,endianness)
@@ -2389,7 +2391,7 @@ contains
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
         real(8), pointer :: f_out(:)
-        integer(C_SIZE_T) :: n
+        integer(F_CONDUIT_INDEX_KIND) :: n
         type(C_PTR) :: float64_c_ptr
         !---
         n = conduit_node_number_of_elements(cnode)
@@ -2440,7 +2442,7 @@ contains
         implicit none
         type(C_PTR), value, intent(IN) :: cnode
         character,pointer :: f_out(:)
-        integer(C_SIZE_T) :: n
+        integer(F_CONDUIT_INDEX_KIND) :: n
         type(C_PTR) :: str_c_ptr
         !---
         n = conduit_node_number_of_elements(cnode)
