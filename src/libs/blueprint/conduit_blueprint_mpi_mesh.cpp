@@ -135,7 +135,7 @@ void
 generate_index(const conduit::Node &mesh,
                const std::string &ref_path,
                Node &index_out,
-               int root,
+               const int root,
                MPI_Comm comm)
 {
     generate_index_root(mesh,
@@ -154,20 +154,20 @@ void
 generate_index_root(const conduit::Node &mesh,
                     const std::string &ref_path,
                     Node &index_out,
-                    int root,
+                    const int root,
                     MPI_Comm comm)
 {
     // we need a list of all possible topos, coordsets, etc
     // for the blueprint index in the root file. 
     //
     // across ranks, domains may be sparse
-    //  for example: a topo may only exist in one domain
+    // for example: a topo may only exist in one domain
     // so we union all local mesh indices, and then 
     // gather and union the results on the selected root
     // to create an accurate global index.
 
-    int par_size = relay::mpi::size(comm);
-    int par_rank = relay::mpi::rank(comm);
+    const int par_size = relay::mpi::size(comm);
+    const int par_rank = relay::mpi::rank(comm);
 
     if(root < 0 || root >= par_size)
     {
