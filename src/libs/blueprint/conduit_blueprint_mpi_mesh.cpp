@@ -93,33 +93,6 @@ struct PolyBndry
 
 //-------------------------------------------------------------------------
 static void
-remove_generated_multibuffer_material_maps(Node &index,
-                                           const Node &matnames_for_matset)
-{
-    if(!index.has_child("matsets"))
-    {
-        return;
-    }
-
-    Node &idx_matsets = index["matsets"];
-    NodeConstIterator matset_itr = matnames_for_matset.children();
-    while(matset_itr.has_next())
-    {
-        matset_itr.next();
-        const std::string matset_name = matset_itr.name();
-        if(idx_matsets.has_child(matset_name))
-        {
-            Node &idx_matset = idx_matsets.child(matset_name);
-            if(idx_matset.has_child("material_map"))
-            {
-                idx_matset.remove_child("material_map");
-            }
-        }
-    }
-}
-
-//-------------------------------------------------------------------------
-static void
 rebuild_multibuffer_material_maps(Node &index,
                                   const Node &matnames_for_matset)
 {
@@ -368,7 +341,8 @@ generate_index(const conduit::Node &mesh,
     if(local_num_domains > 0)
     {
         //
-        // Collect material names for each matset
+        // Collect material names for each multi-buffer matset that does not
+        // already have a material map.
         //
         NodeConstIterator dom_itr = mesh.children();
         while (dom_itr.has_next())
@@ -378,16 +352,15 @@ generate_index(const conduit::Node &mesh,
             {
                 const Node &matsets = domain["matsets"];
                 NodeConstIterator matset_itr = matsets.children();
-                while(matset_itr.has_next())
+                while (matset_itr.has_next())
                 {
                     const Node &matset = matset_itr.next();
                     const std::string matset_name = matset_itr.name();
-                    if(::conduit::blueprint::mesh::matset::is_multi_buffer(matset) &&
-                       (! matset.has_child("material_map")))
+                    if (::conduit::blueprint::mesh::matset::is_multi_buffer(matset) &&
+                        (! matset.has_child("material_map")))
                     {
                         std::vector<std::string> matnames;
-                        ::conduit::blueprint::mesh::matset::get_material_names(matset,
-                                                                               matnames);
+                        ::conduit::blueprint::mesh::matset::get_material_names(matset, matnames);
                         for (const std::string &matname : matnames)
                         {
                             local_matnames_for_matset[matset_name][matname];
@@ -401,8 +374,34 @@ generate_index(const conduit::Node &mesh,
                                                    ref_path,
                                                    global_num_domains,
                                                    local_idx);
-        remove_generated_multibuffer_material_maps(local_idx,
-                                                   local_matnames_for_matset);
+
+        //
+        // Remove generated material maps from multi-buffer matsets in the index.
+        // We will add them back in after we have completed parallel communication
+        // and can generate them correctly. We are removing them because we want
+        // to do a sort of Node subtraction where each of the non-root ranks
+        // reports back to the root with what is different, and if every rank has
+        // different material maps (which we ultimately will replace anyway) there
+        // is no point passing that information around.
+        //
+        if(local_idx.has_child("matsets"))
+        {
+            Node &idx_matsets = local_idx["matsets"];
+            NodeConstIterator matset_itr = local_matnames_for_matset.children();
+            while(matset_itr.has_next())
+            {
+                matset_itr.next();
+                const std::string matset_name = matset_itr.name();
+                if(idx_matsets.has_child(matset_name))
+                {
+                    Node &idx_matset = idx_matsets.child(matset_name);
+                    if(idx_matset.has_child("material_map"))
+                    {
+                        idx_matset.remove_child("material_map");
+                    }
+                }
+            }
+        }
     }
 
     Node root_idx, root_matnames_for_matset;
@@ -452,53 +451,55 @@ generate_index(const conduit::Node &mesh,
                                n_global_num_delta_ranks,
                                comm);
 
-    if(n_global_num_delta_ranks.to_int() == 0)
+    if (n_global_num_delta_ranks.to_int() == 0)
     {
         index_out.set(root_idx);
         rebuild_multibuffer_material_maps(index_out,
                                           root_matnames_for_matset);
         return;
     }
-
-    Node gathered_idx_deltas, gathered_matnames_deltas;
-    relay::mpi::gather_using_schema(local_idx_delta,
-                                    gathered_idx_deltas,
-                                    root,
-                                    comm);
-
-    relay::mpi::gather_using_schema(local_matnames_delta,
-                                    gathered_matnames_deltas,
-                                    root,
-                                    comm);
-
-    if(par_rank == root)
+    else
     {
-        index_out.set(root_idx);
+        Node gathered_idx_deltas, gathered_matnames_deltas;
+        relay::mpi::gather_using_schema(local_idx_delta,
+                                        gathered_idx_deltas,
+                                        root,
+                                        comm);
 
-        NodeConstIterator idx_delta_itr = gathered_idx_deltas.children();
-        while(idx_delta_itr.has_next())
+        relay::mpi::gather_using_schema(local_matnames_delta,
+                                        gathered_matnames_deltas,
+                                        root,
+                                        comm);
+
+        if(par_rank == root)
         {
-            const Node &curr_idx_delta = idx_delta_itr.next();
-            index_out.update(curr_idx_delta);
+            index_out.set(root_idx);
+
+            NodeConstIterator idx_delta_itr = gathered_idx_deltas.children();
+            while(idx_delta_itr.has_next())
+            {
+                const Node &curr_idx_delta = idx_delta_itr.next();
+                index_out.update(curr_idx_delta);
+            }
+
+            Node global_matnames_for_matset;
+            global_matnames_for_matset.set(root_matnames_for_matset);
+
+            NodeConstIterator matnames_delta_itr = gathered_matnames_deltas.children();
+            while(matnames_delta_itr.has_next())
+            {
+                const Node &curr_matnames_delta = matnames_delta_itr.next();
+                global_matnames_for_matset.update(curr_matnames_delta);
+            }
+
+            rebuild_multibuffer_material_maps(index_out,
+                                              global_matnames_for_matset);
         }
 
-        Node global_matnames_for_matset;
-        global_matnames_for_matset.set(root_matnames_for_matset);
-
-        NodeConstIterator matnames_delta_itr = gathered_matnames_deltas.children();
-        while(matnames_delta_itr.has_next())
-        {
-            const Node &curr_matnames_delta = matnames_delta_itr.next();
-            global_matnames_for_matset.update(curr_matnames_delta);
-        }
-
-        rebuild_multibuffer_material_maps(index_out,
-                                          global_matnames_for_matset);
+        relay::mpi::broadcast_using_schema(index_out,
+                                           root,
+                                           comm);
     }
-
-    relay::mpi::broadcast_using_schema(index_out,
-                                       root,
-                                       comm);
 }
 
 
