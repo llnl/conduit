@@ -91,27 +91,8 @@ struct PolyBndry
     std::map<index_t, std::map<index_t, SharedFace> > m_nbr_faces;
 };
 
-namespace
-{
-
 //-------------------------------------------------------------------------
-std::string
-index_path_join(const std::string &parent, const std::string &child)
-{
-    return parent.empty() ? child : parent + "/" + child;
-}
-
-//-------------------------------------------------------------------------
-bool
-has_generated_multibuffer_material_map(const Node &matset)
-{
-    return ::conduit::blueprint::mesh::matset::is_multi_buffer(matset) &&
-           ::conduit::blueprint::mesh::matset::is_material_dominant(matset) &&
-           (!matset.has_child("material_map"));
-}
-
-//-------------------------------------------------------------------------
-void
+static void
 collect_generated_multibuffer_matnames(const Node &mesh,
                                        Node &matnames_for_matset)
 {
@@ -131,7 +112,8 @@ collect_generated_multibuffer_matnames(const Node &mesh,
             {
                 const Node &matset = matset_itr.next();
                 const std::string matset_name = matset_itr.name();
-                if(has_generated_multibuffer_material_map(matset))
+                if(::conduit::blueprint::mesh::matset::is_multi_buffer(matset) &&
+                   (!matset.has_child("material_map")))
                 {
                     std::vector<std::string> matnames;
                     ::conduit::blueprint::mesh::matset::get_material_names(matset,
@@ -147,7 +129,7 @@ collect_generated_multibuffer_matnames(const Node &mesh,
 }
 
 //-------------------------------------------------------------------------
-void
+static void
 remove_generated_multibuffer_material_maps(Node &index,
                                            const Node &matnames_for_matset)
 {
@@ -174,7 +156,7 @@ remove_generated_multibuffer_material_maps(Node &index,
 }
 
 //-------------------------------------------------------------------------
-void
+static void
 rebuild_multibuffer_material_maps(Node &index,
                                   const Node &matnames_for_matset)
 {
@@ -198,20 +180,7 @@ rebuild_multibuffer_material_maps(Node &index,
 }
 
 //-------------------------------------------------------------------------
-void
-record_index_conflict(const std::string &path,
-                      const Node &local,
-                      const Node &baseline,
-                      Node &conflicts)
-{
-    Node &conflict = conflicts.append();
-    conflict["path"].set(path.empty() ? std::string("/") : path);
-    conflict["local"].set(local);
-    conflict["baseline"].set(baseline);
-}
-
-//-------------------------------------------------------------------------
-bool
+static bool
 build_index_delta(const Node &local,
                   const Node &baseline,
                   const std::string &path,
@@ -252,7 +221,9 @@ build_index_delta(const Node &local,
             else
             {
                 Node child_delta;
-                const std::string child_path = index_path_join(path, child_name);
+                const std::string child_path = path.empty() ?
+                                               child_name :
+                                               path + "/" + child_name;
                 if(build_index_delta(local_child,
                                      baseline.child(child_name),
                                      child_path,
@@ -271,78 +242,17 @@ build_index_delta(const Node &local,
     Node diff_info;
     if(local.diff(baseline, diff_info, CONDUIT_EPSILON, true))
     {
-        record_index_conflict(path, local, baseline, conflicts);
+        Node &conflict = conflicts.append();
+        conflict["path"].set(path.empty() ? std::string("/") : path);
+        conflict["local"].set(local);
+        conflict["baseline"].set(baseline);
     }
 
     return false;
 }
 
 //-------------------------------------------------------------------------
-int
-sum_int_all_reduce(int value, MPI_Comm comm)
-{
-    Node n_src, n_reduce;
-    n_src = value;
-
-    relay::mpi::sum_all_reduce(n_src,
-                               n_reduce,
-                               comm);
-
-    return n_reduce.to_int();
-}
-
-//-------------------------------------------------------------------------
-std::string
-format_index_conflict_error(const Node &gathered_conflicts)
-{
-    const index_t max_details = 25;
-    index_t num_conflicts = 0;
-    index_t num_shown = 0;
-
-    std::ostringstream oss;
-    oss << "blueprint::mpi::mesh::generate_index: "
-        << "conflicting index entries were found while merging local "
-        << "blueprint indices.";
-
-    NodeConstIterator rank_itr = gathered_conflicts.children();
-    index_t rank = 0;
-    while(rank_itr.has_next())
-    {
-        const Node &rank_conflicts = rank_itr.next();
-        if(!rank_conflicts.dtype().is_empty())
-        {
-            NodeConstIterator conflict_itr = rank_conflicts.children();
-            while(conflict_itr.has_next())
-            {
-                const Node &conflict = conflict_itr.next();
-                num_conflicts ++;
-
-                if(num_shown < max_details)
-                {
-                    oss << "\n  rank " << rank
-                        << " path " << conflict["path"].as_string()
-                        << "\n    local:\n"
-                        << conflict["local"].to_yaml()
-                        << "    baseline:\n"
-                        << conflict["baseline"].to_yaml();
-                    num_shown ++;
-                }
-            }
-        }
-        rank ++;
-    }
-
-    if(num_conflicts > num_shown)
-    {
-        oss << "\n  ... " << (num_conflicts - num_shown)
-            << " additional conflict(s) omitted.";
-    }
-
-    return oss.str();
-}
-
-//-------------------------------------------------------------------------
-void
+static void
 throw_index_conflicts_on_all_ranks(Node &local_conflicts,
                                    int root,
                                    MPI_Comm comm)
@@ -356,7 +266,50 @@ throw_index_conflicts_on_all_ranks(Node &local_conflicts,
     Node error_info;
     if(relay::mpi::rank(comm) == root)
     {
-        error_info["message"].set(format_index_conflict_error(gathered_conflicts));
+        const index_t max_details = 25;
+        index_t num_conflicts = 0;
+        index_t num_shown = 0;
+
+        std::ostringstream oss;
+        oss << "blueprint::mpi::mesh::generate_index: "
+            << "conflicting index entries were found while merging local "
+            << "blueprint indices.";
+
+        NodeConstIterator rank_itr = gathered_conflicts.children();
+        index_t rank = 0;
+        while(rank_itr.has_next())
+        {
+            const Node &rank_conflicts = rank_itr.next();
+            if(!rank_conflicts.dtype().is_empty())
+            {
+                NodeConstIterator conflict_itr = rank_conflicts.children();
+                while(conflict_itr.has_next())
+                {
+                    const Node &conflict = conflict_itr.next();
+                    num_conflicts ++;
+
+                    if(num_shown < max_details)
+                    {
+                        oss << "\n  rank " << rank
+                            << " path " << conflict["path"].as_string()
+                            << "\n    local:\n"
+                            << conflict["local"].to_yaml()
+                            << "    baseline:\n"
+                            << conflict["baseline"].to_yaml();
+                        num_shown ++;
+                    }
+                }
+            }
+            rank ++;
+        }
+
+        if(num_conflicts > num_shown)
+        {
+            oss << "\n  ... " << (num_conflicts - num_shown)
+                << " additional conflict(s) omitted.";
+        }
+
+        error_info["message"].set(oss.str());
     }
 
     relay::mpi::broadcast_using_schema(error_info,
@@ -365,8 +318,6 @@ throw_index_conflicts_on_all_ranks(Node &local_conflicts,
 
     CONDUIT_ERROR(error_info["message"].as_string());
 }
-
-} // end anonymous namespace
 
 //-----------------------------------------------------------------------------
 // blueprint::mesh::index protocol interface
@@ -490,22 +441,26 @@ generate_index(const conduit::Node &mesh,
                                                 local_matnames_delta,
                                                 local_conflicts);
 
-    const int global_num_conflict_ranks =
-        sum_int_all_reduce(local_conflicts.dtype().is_empty() ? 0 : 1,
-                           comm);
+    Node n_has_conflict, n_global_num_conflict_ranks;
+    n_has_conflict = local_conflicts.dtype().is_empty() ? 0 : 1;
+    relay::mpi::sum_all_reduce(n_has_conflict,
+                               n_global_num_conflict_ranks,
+                               comm);
 
-    if(global_num_conflict_ranks > 0)
+    if(n_global_num_conflict_ranks.to_int() > 0)
     {
         throw_index_conflicts_on_all_ranks(local_conflicts,
                                            root,
                                            comm);
     }
 
-    const int global_num_delta_ranks =
-        sum_int_all_reduce((has_idx_delta || has_matnames_delta) ? 1 : 0,
-                           comm);
+    Node n_has_delta, n_global_num_delta_ranks;
+    n_has_delta = (has_idx_delta || has_matnames_delta) ? 1 : 0;
+    relay::mpi::sum_all_reduce(n_has_delta,
+                               n_global_num_delta_ranks,
+                               comm);
 
-    if(global_num_delta_ranks == 0)
+    if(n_global_num_delta_ranks.to_int() == 0)
     {
         index_out.set(root_idx);
         rebuild_multibuffer_material_maps(index_out,
