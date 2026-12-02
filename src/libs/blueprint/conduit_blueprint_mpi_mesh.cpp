@@ -92,30 +92,6 @@ struct PolyBndry
 };
 
 //-------------------------------------------------------------------------
-static void
-rebuild_multibuffer_material_maps(Node &index,
-                                  const Node &matnames_for_matset)
-{
-    NodeConstIterator matset_itr = matnames_for_matset.children();
-    while(matset_itr.has_next())
-    {
-        const Node &matnames = matset_itr.next();
-        const std::string matset_name = matset_itr.name();
-
-        Node &material_map = index["matsets"][matset_name]["material_map"];
-        material_map.reset();
-
-        index_t mat_id = 0;
-        const std::vector<std::string> matnames_vec = matnames.child_names();
-        for(const std::string &matname : matnames_vec)
-        {
-            material_map[matname].set(mat_id);
-            mat_id ++;
-        }
-    }
-}
-
-//-------------------------------------------------------------------------
 static bool
 build_index_delta(const Node &local,
                   const Node &baseline,
@@ -451,12 +427,38 @@ generate_index(const conduit::Node &mesh,
                                n_global_num_delta_ranks,
                                comm);
 
+    //
+    // A quick helper lambda for building multi-buffer material maps
+    // now that we have done the parallel communication needed to
+    // correctly assign material ids. This helper is used in two
+    // places; if that wasn't the case, it would be inlined.
+    //
+    auto build_mb_matmaps = [](Node &index, const Node &matnames_for_matset)
+    {
+        NodeConstIterator matset_itr = matnames_for_matset.children();
+        while (matset_itr.has_next())
+        {
+            const Node &matnames = matset_itr.next();
+            const std::string matset_name = matset_itr.name();
+
+            Node &material_map = index["matsets"][matset_name]["material_map"];
+            material_map.reset();
+
+            index_t mat_id = 0;
+            const std::vector<std::string> matnames_vec = matnames.child_names();
+            for(const std::string &matname : matnames_vec)
+            {
+                material_map[matname].set(mat_id);
+                mat_id ++;
+            }
+        }
+    };
+    // end build_mb_matmaps helper
+
     if (n_global_num_delta_ranks.to_int() == 0)
     {
         index_out.set(root_idx);
-        rebuild_multibuffer_material_maps(index_out,
-                                          root_matnames_for_matset);
-        return;
+        build_mb_matmaps(index_out, root_matnames_for_matset);
     }
     else
     {
@@ -492,8 +494,7 @@ generate_index(const conduit::Node &mesh,
                 global_matnames_for_matset.update(curr_matnames_delta);
             }
 
-            rebuild_multibuffer_material_maps(index_out,
-                                              global_matnames_for_matset);
+            build_mb_matmaps(index_out, global_matnames_for_matset);
         }
 
         relay::mpi::broadcast_using_schema(index_out,
