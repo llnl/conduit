@@ -64,8 +64,7 @@ jobs:
     - name: Run Conduit Unit Tests
       run: |
         echo "**** Conduit Unit Tests"
-        export CTEST_OUTPUT_ON_FAILURE=1
-        ctest --test-dir build
+        ctest --test-dir build --output-on-failure
 
     - name: Install Conduit
       run: |
