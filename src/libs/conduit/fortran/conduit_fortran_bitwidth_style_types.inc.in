@@ -159,8 +159,10 @@
 ! use a 64-bit index, unless CONDUIT_INDEX_32 is defined.
 #ifdef CONDUIT_INDEX_32
 #define F_CONDUIT_INDEX_ID  F_CONDUIT_INT32_ID
+#define F_CONDUIT_INDEX_KIND C_INT32_T
 #else
 #define F_CONDUIT_INDEX_ID  F_CONDUIT_INT64_ID
+#define F_CONDUIT_INDEX_KIND C_INT64_T
 #endif 
 
 !-----------------------------------------------------------------------------

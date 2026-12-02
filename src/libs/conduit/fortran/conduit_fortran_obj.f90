@@ -487,7 +487,7 @@ contains
         use iso_c_binding
         implicit none
         class(node) :: obj
-        integer(C_SIZE_T) :: idx
+        integer(CONDUIT_INDEX_KIND) :: idx
         type(node) :: res
         res%cnode = conduit_node_child(obj%cnode, idx)
     end function conduit_node_obj_child
@@ -536,7 +536,7 @@ contains
         use iso_c_binding
         implicit none
         class(node) :: obj
-        integer(C_SIZE_T) :: idx
+        integer(CONDUIT_INDEX_KIND) :: idx
         call conduit_node_remove_child(obj%cnode, idx)
     end subroutine conduit_node_obj_remove_child
 
@@ -592,7 +592,7 @@ contains
         use iso_c_binding
         implicit none
         class(node) :: obj
-        integer(C_SIZE_T) :: res
+        integer(CONDUIT_INDEX_KIND) :: res
         res = conduit_node_number_of_children(obj%cnode)
     end function conduit_node_obj_number_of_children
 
@@ -601,7 +601,7 @@ contains
         use iso_c_binding
         implicit none
         class(node) :: obj
-        integer(C_SIZE_T) :: res
+        integer(CONDUIT_INDEX_KIND) :: res
         res = conduit_node_number_of_elements(obj%cnode)
     end function conduit_node_obj_number_of_elements
 
@@ -610,7 +610,7 @@ contains
         use iso_c_binding
         implicit none
         class(node) :: obj
-        integer(C_SIZE_T) :: res
+        integer(CONDUIT_INDEX_KIND) :: res
         res = conduit_node_total_strided_bytes(obj%cnode)
     end function conduit_node_obj_total_strided_bytes
 
@@ -619,7 +619,7 @@ contains
         use iso_c_binding
         implicit none
         class(node) :: obj
-        integer(C_SIZE_T) :: res
+        integer(CONDUIT_INDEX_KIND) :: res
         res = conduit_node_total_bytes_compact(obj%cnode)
     end function conduit_node_obj_total_bytes_compact
 
@@ -628,7 +628,7 @@ contains
         use iso_c_binding
         implicit none
         class(node) :: obj
-        integer(C_SIZE_T) :: res
+        integer(CONDUIT_INDEX_KIND) :: res
         res = conduit_node_total_bytes_allocated(obj%cnode)
     end function conduit_node_obj_total_bytes_allocated
     !--------------------------------------------------------------------------
@@ -700,8 +700,8 @@ contains
         use iso_c_binding
         implicit none
         class(node) :: obj
-        integer(4), intent (out), dimension (*) :: data
-        integer(C_SIZE_T) :: num_elements
+        integer(4), intent (IN), dimension (*) :: data
+        integer(CONDUIT_INDEX_KIND) :: num_elements
         call conduit_node_set_int32_ptr(obj%cnode,data,num_elements)
     end subroutine conduit_node_obj_set_int32_ptr
 
@@ -710,8 +710,8 @@ contains
         use iso_c_binding
         implicit none
         class(node) :: obj
-        integer(4), intent (out), dimension (*) :: data
-        integer(C_SIZE_T) :: num_elements
+        integer(4), intent (INOUT), dimension (*), target :: data
+        integer(CONDUIT_INDEX_KIND) :: num_elements
         call conduit_node_set_external_int32_ptr(obj%cnode, data, num_elements)
     end subroutine conduit_node_obj_set_external_int32_ptr
     
@@ -733,8 +733,8 @@ contains
         implicit none
         class(node) :: obj
         character(*) :: path
-        integer(4), intent (out), dimension (*) :: data
-        integer(C_SIZE_T) :: num_elements
+        integer(4), intent (IN), dimension (*) :: data
+        integer(CONDUIT_INDEX_KIND) :: num_elements
         call conduit_node_set_path_int32_ptr(obj%cnode, path, data, num_elements)
     end subroutine conduit_node_obj_set_path_int32_ptr
 
@@ -744,8 +744,8 @@ contains
         implicit none
         class(node) :: obj
         character(*) :: path
-        integer(4), intent (out), dimension (*) :: data
-        integer(C_SIZE_T) :: num_elements
+        integer(4), intent (INOUT), dimension (*), target :: data
+        integer(CONDUIT_INDEX_KIND) :: num_elements
         call conduit_node_set_path_external_int32_ptr(obj%cnode, path, data, num_elements)
     end subroutine conduit_node_obj_set_path_external_int32_ptr
 
@@ -813,8 +813,8 @@ contains
         use iso_c_binding
         implicit none
         class(node) :: obj
-        integer(8), intent (out), dimension (*) :: data
-        integer(C_SIZE_T) :: num_elements
+        integer(8), intent (IN), dimension (*) :: data
+        integer(CONDUIT_INDEX_KIND) :: num_elements
         call conduit_node_set_int64_ptr(obj%cnode,data,num_elements)
     end subroutine conduit_node_obj_set_int64_ptr
 
@@ -823,8 +823,8 @@ contains
         use iso_c_binding
         implicit none
         class(node) :: obj
-        integer(8), intent (out), dimension (*) :: data
-        integer(C_SIZE_T) :: num_elements
+        integer(8), intent (INOUT), dimension (*), target :: data
+        integer(CONDUIT_INDEX_KIND) :: num_elements
         call conduit_node_set_external_int64_ptr(obj%cnode, data, num_elements)
     end subroutine conduit_node_obj_set_external_int64_ptr
     
@@ -846,8 +846,8 @@ contains
         implicit none
         class(node) :: obj
         character(*) :: path
-        integer(8), intent (out), dimension (*) :: data
-        integer(C_SIZE_T) :: num_elements
+        integer(8), intent (IN), dimension (*) :: data
+        integer(CONDUIT_INDEX_KIND) :: num_elements
         call conduit_node_set_path_int64_ptr(obj%cnode, path, data, num_elements)
     end subroutine conduit_node_obj_set_path_int64_ptr
 
@@ -857,8 +857,8 @@ contains
         implicit none
         class(node) :: obj
         character(*) :: path
-        integer(8), intent (out), dimension (*) :: data
-        integer(C_SIZE_T) :: num_elements
+        integer(8), intent (INOUT), dimension (*), target :: data
+        integer(CONDUIT_INDEX_KIND) :: num_elements
         call conduit_node_set_path_external_int64_ptr(obj%cnode, path, data, num_elements)
     end subroutine conduit_node_obj_set_path_external_int64_ptr
 
@@ -925,8 +925,8 @@ contains
         use iso_c_binding
         implicit none
         class(node) :: obj
-        real(4), intent (out), dimension (*) :: data
-        integer(C_SIZE_T) :: num_elements
+        real(4), intent (IN), dimension (*) :: data
+        integer(CONDUIT_INDEX_KIND) :: num_elements
         call conduit_node_set_float32_ptr(obj%cnode,data,num_elements)
     end subroutine conduit_node_obj_set_float32_ptr
 
@@ -935,8 +935,8 @@ contains
         use iso_c_binding
         implicit none
         class(node) :: obj
-        real(4), intent (out), dimension (*) :: data
-        integer(C_SIZE_T) :: num_elements
+        real(4), intent (INOUT), dimension (*), target :: data
+        integer(CONDUIT_INDEX_KIND) :: num_elements
         call conduit_node_set_external_float32_ptr(obj%cnode, data, num_elements)
     end subroutine conduit_node_obj_set_external_float32_ptr
     
@@ -958,8 +958,8 @@ contains
         implicit none
         class(node) :: obj
         character(*) :: path
-        real(4), intent (out), dimension (*) :: data
-        integer(C_SIZE_T) :: num_elements
+        real(4), intent (IN), dimension (*) :: data
+        integer(CONDUIT_INDEX_KIND) :: num_elements
         call conduit_node_set_path_float32_ptr(obj%cnode, path, data, num_elements)
     end subroutine conduit_node_obj_set_path_float32_ptr
 
@@ -969,8 +969,8 @@ contains
         implicit none
         class(node) :: obj
         character(*) :: path
-        real(4), intent (out), dimension (*) :: data
-        integer(C_SIZE_T) :: num_elements
+        real(4), intent (INOUT), dimension (*), target :: data
+        integer(CONDUIT_INDEX_KIND) :: num_elements
         call conduit_node_set_path_external_float32_ptr(obj%cnode, path, data, num_elements)
     end subroutine conduit_node_obj_set_path_external_float32_ptr
 
@@ -1037,8 +1037,8 @@ contains
         use iso_c_binding
         implicit none
         class(node) :: obj
-        real(8), intent (out), dimension (*) :: data
-        integer(C_SIZE_T) :: num_elements
+        real(8), intent (IN), dimension (*) :: data
+        integer(CONDUIT_INDEX_KIND) :: num_elements
         call conduit_node_set_float64_ptr(obj%cnode,data,num_elements)
     end subroutine conduit_node_obj_set_float64_ptr
 
@@ -1047,8 +1047,8 @@ contains
         use iso_c_binding
         implicit none
         class(node) :: obj
-        real(8), intent (out), dimension (*) :: data
-        integer(C_SIZE_T) :: num_elements
+        real(8), intent (INOUT), dimension (*), target :: data
+        integer(CONDUIT_INDEX_KIND) :: num_elements
         call conduit_node_set_external_float64_ptr(obj%cnode, data, num_elements)
     end subroutine conduit_node_obj_set_external_float64_ptr
     
@@ -1070,8 +1070,8 @@ contains
         implicit none
         class(node) :: obj
         character(*) :: path
-        real(8), intent (out), dimension (*) :: data
-        integer(C_SIZE_T) :: num_elements
+        real(8), intent (IN), dimension (*) :: data
+        integer(CONDUIT_INDEX_KIND) :: num_elements
         call conduit_node_set_path_float64_ptr(obj%cnode, path, data, num_elements)
     end subroutine conduit_node_obj_set_path_float64_ptr
 
@@ -1081,8 +1081,8 @@ contains
         implicit none
         class(node) :: obj
         character(*) :: path
-        real(8), intent (out), dimension (*) :: data
-        integer(C_SIZE_T) :: num_elements
+        real(8), intent (INOUT), dimension (*), target :: data
+        integer(CONDUIT_INDEX_KIND) :: num_elements
         call conduit_node_set_path_external_float64_ptr(obj%cnode, path, data, num_elements)
     end subroutine conduit_node_obj_set_path_external_float64_ptr
 

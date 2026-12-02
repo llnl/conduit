@@ -73,9 +73,10 @@ module conduit_blueprint_mcarray
         subroutine c_conduit_blueprint_mcarray_examples_xyz(mcarray_type,npts,cdest) &
                  bind(C, name="conduit_blueprint_mcarray_examples_xyz")
              use iso_c_binding
+             use conduit, only : CONDUIT_INDEX_KIND
              implicit none
              character(kind=C_CHAR), intent(IN) :: mcarray_type(*)
-             integer(C_SIZE_T), value, intent(in) :: npts
+             integer(CONDUIT_INDEX_KIND), value, intent(in) :: npts
              type(C_PTR), value, intent(IN) :: cdest
          end subroutine c_conduit_blueprint_mcarray_examples_xyz
 
@@ -106,9 +107,10 @@ module conduit_blueprint_mcarray
          !--------------------------------------------------------------------------
          subroutine conduit_blueprint_mcarray_examples_xyz(mcarray_type,npts,cdest)
              use iso_c_binding
+             use conduit, only : CONDUIT_INDEX_KIND
              implicit none
              character(*), intent(IN) :: mcarray_type
-             integer(C_SIZE_T), value, intent(in) :: npts
+             integer(CONDUIT_INDEX_KIND), value, intent(in) :: npts
              type(C_PTR), value, intent(IN) :: cdest
              !---
              call c_conduit_blueprint_mcarray_examples_xyz(trim(mcarray_type) // C_NULL_CHAR, npts, cdest)

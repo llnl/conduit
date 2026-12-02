@@ -200,11 +200,36 @@ contains
           
           
           call conduit_node_destroy(cnode_a)
-          ! TODO pick 4/8 on compile time
-          !call assert_equals(conduit_datatype_sizeof_index_t(),4)
-          !call assert_equals(conduit_datatype_sizeof_index_t(),8)
 
       end subroutine t_node_datatype_ids
+
+      !------------------------------------------------------------------------
+      subroutine t_node_datatype_index_kind
+          type(C_PTR) cnode
+          type(C_PTR) dataType
+          integer(CONDUIT_INDEX_KIND) idx
+
+          !----------------------------------------------------------------------
+          call set_case_name("t_node_datatype_index_kind")
+          !----------------------------------------------------------------------
+
+          ! CONDUIT_INDEX_KIND is the kind of conduit_index_t
+          call assert_equals(conduit_datatype_sizeof_index_t(), storage_size(1_CONDUIT_INDEX_KIND) / 8)
+
+          ! a 64-bit conduit_index_t result must not be truncated to 32 bits.
+          ! (no constant beyond 32 bits here: with CONDUIT_INDEX_32, it would
+          ! not compile)
+          if (CONDUIT_INDEX_KIND == C_INT64_T) then
+              cnode = conduit_node_create()
+              call conduit_node_set_int64(cnode, 42_8)
+              dataType = conduit_node_dtype(cnode)
+              ! offset + stride * idx = 8 * 2**29 = 2**32 does not fit into 32 bits
+              idx = 536870912
+              call assert_true( conduit_datatype_element_index(dataType, idx) == 8 * idx )
+              call conduit_node_destroy(cnode)
+          end if
+
+      end subroutine t_node_datatype_index_kind
 
 !------------------------------------------------------------------------------
 end module t_f_conduit_node_datatype
@@ -224,6 +249,7 @@ program fortran_test
   ! call our test routines
   !----------------------------------------------------------------------------
   call t_node_datatype_ids
+  call t_node_datatype_index_kind
 
   call fruit_summary
   call fruit_finalize
