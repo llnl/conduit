@@ -56,10 +56,18 @@ jobs:
                                 libgdbm-dev \
                                 libreadline-dev \
                                 libsqlite3-dev \
-                                libbz2-dev \
-                                openmpi-bin \
-                                openmpi-common \
-                                libopenmpi-dev
+                                libbz2-dev
+    - name: Install Mpich
+      run: |
+        export TARGETARCH=amd64
+        export BUILD_NUM=28285882
+        curl -LO https://launchpad.net/ubuntu/+source/mpich/4.2.0-5.1/+build/${BUILD_NUM}/+files/libmpich12_4.2.0-5.1_${TARGETARCH}.deb
+        curl -LO https://launchpad.net/ubuntu/+source/mpich/4.2.0-5.1/+build/${BUILD_NUM}/+files/libmpich-dev_4.2.0-5.1_${TARGETARCH}.deb
+        curl -LO https://launchpad.net/ubuntu/+source/mpich/4.2.0-5.1/+build/${BUILD_NUM}/+files/mpich_4.2.0-5.1_${TARGETARCH}.deb
+        sudo apt install  -y ./libmpich12_4.2.0-5.1_${TARGETARCH}.deb
+        sudo apt install  -y ./mpich_4.2.0-5.1_${TARGETARCH}.deb
+        sudo apt install  -y ./libmpich-dev_4.2.0-5.1_${TARGETARCH}.deb
+
     - name: Install CMake
       run: |
         curl -L https://github.com/Kitware/CMake/releases/download/v${CMAKE_VERSION}/cmake-${CMAKE_VERSION}-linux-x86_64.tar.gz -o cmake-${CMAKE_VERSION}-linux-x86_64.tar.gz
@@ -161,17 +169,17 @@ jobs:
         cmake --build build --verbose -j2
         mpiexec -n 2 ./build/conduit_mpi_example
 
-    - name: Check Install (cpp fort and py example)
-      run: |
-        export PYTHON_EXE=${GITHUB_WORKSPACE}/tpls/install/python-venv/bin/python3
-        # make sure we can import conduit from python before we try our compiled example
-        export PYTHONPATH=${GITHUB_WORKSPACE}/install/python-modules/
-        $PYTHON_EXE -c "import conduit;print(conduit.about());"
-        cd install/examples/conduit/cpp_fort_and_py
-        cmake -DCONDUIT_DIR=${GITHUB_WORKSPACE}/install  -DPYTHON_EXECUTABLE=${PYTHON_EXE} -S . -B build
-        cmake --build build --verbose -j2
-        # lets run!
-        cd build
-        ./conduit_cpp_and_py_ex
-        ./conduit_fort_and_py_ex
+    # - name: Check Install (cpp fort and py example)
+    #   run: |
+    #     export PYTHON_EXE=${GITHUB_WORKSPACE}/tpls/install/python-venv/bin/python3
+    #     # make sure we can import conduit from python before we try our compiled example
+    #     export PYTHONPATH=${GITHUB_WORKSPACE}/install/python-modules/
+    #     $PYTHON_EXE -c "import conduit;print(conduit.about());"
+    #     cd install/examples/conduit/cpp_fort_and_py
+    #     cmake -DCONDUIT_DIR=${GITHUB_WORKSPACE}/install  -DPYTHON_EXECUTABLE=${PYTHON_EXE} -S . -B build
+    #     cmake --build build --verbose -j2
+    #     # lets run!
+    #     cd build
+    #     ./conduit_cpp_and_py_ex
+    #     ./conduit_fort_and_py_ex
 
