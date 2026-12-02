@@ -39,6 +39,7 @@ and this project aspires to adhere to [Semantic Versioning](https://semver.org/s
 - Fixed the integer kind of the `conduit_index_t` arguments and results of the Fortran APIs, including Blueprint's: they were `integer(C_SIZE_T)`, which differs from `conduit_index_t` on 32-bit platforms, or the default integer kind, which truncated the results of `conduit_datatype_id`, `_number_of_elements`, `_offset`, `_stride`, `_element_bytes`, `_endianness` and `_element_index` to 32 bits. They now use `CONDUIT_INDEX_KIND`, so `conduit_datatype_element_index` now takes a 64-bit `idx`, too.
 
 #### Blueprint
+- Fixed `conduit::blueprint::mesh::topology::structured::to_unstructured()` and `conduit::blueprint::mesh::convert()` to support strided structured topologies (topologies that use `elements/dims/offsets` and `elements/dims/strides`). Only the selected points are kept in the output coordset, and strided vertex and element fields are gathered into contiguous values. Previously the offsets and strides were ignored, which produced a mesh that referenced the wrong points.
 
 #### Relay
 - Fixed the HDF5 link libraries exported with Conduit's CMake targets when HDF5 provides no CMake targets: system libraries in the compiler's implicit link directories (e.g. `m`, `dl` and `pthread` in a sysroot) are linked by name, not by absolute paths that may not exist where Conduit is used.
