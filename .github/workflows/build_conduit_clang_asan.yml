@@ -96,7 +96,7 @@ jobs:
         export LSAN_OPTIONS="suppressions=${CWD}/src/cmake/lsan.supp"
         echo "ASAN_SYMBOLIZER_PATH=${ASAN_SYMBOLIZER_PATH}"
         echo "LSAN_OPTIONS=${LSAN_OPTIONS}"
-        ctest --test-dir build --output-on-failure -V
+        ctest --test-dir build --output-on-failure
     - name: Install Conduit
       run: |
         echo "**** Installing Conduit"

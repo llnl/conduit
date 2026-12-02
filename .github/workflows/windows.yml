@@ -77,7 +77,7 @@ jobs:
           - '3.9'
           - '3.13'
     steps:
-    - name: Install LLVM Clang 19 on Windows
+    - name: Install LLVM Clang 22 con Windows
       shell: powershell
       run: |
              $ErrorActionPreference = "Stop"

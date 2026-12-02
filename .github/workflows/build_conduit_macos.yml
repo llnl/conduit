@@ -36,7 +36,7 @@ jobs:
     - name: Run Conduit Unit Tests
       run: |
         echo "**** Run Conduit Unit Tests"
-        ctest --test-dir build --output-on-failure -V
+        ctest --test-dir build --output-on-failure
     - name: Install Conduit
       run: |
         echo "**** Installing Conduit"
