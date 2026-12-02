@@ -72,7 +72,7 @@ void CONDUIT_BLUEPRINT_API generate_index(const conduit::Node &mesh,
 void CONDUIT_BLUEPRINT_API generate_index(const conduit::Node &mesh,
                                           const std::string &ref_path,
                                           Node &index_out,
-                                          int root,
+                                          const int root,
                                           MPI_Comm comm);
 
 //

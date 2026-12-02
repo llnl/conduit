@@ -93,43 +93,6 @@ struct PolyBndry
 
 //-------------------------------------------------------------------------
 static void
-collect_generated_multibuffer_matnames(const Node &mesh,
-                                       Node &matnames_for_matset)
-{
-    matnames_for_matset.reset();
-
-    std::vector<const Node *> domains;
-    ::conduit::blueprint::mesh::domains(mesh, domains);
-
-    for(index_t dom_idx = 0; dom_idx < static_cast<index_t>(domains.size()); dom_idx++)
-    {
-        const Node &domain = *domains[dom_idx];
-        if(domain.has_child("matsets"))
-        {
-            const Node &matsets = domain["matsets"];
-            NodeConstIterator matset_itr = matsets.children();
-            while(matset_itr.has_next())
-            {
-                const Node &matset = matset_itr.next();
-                const std::string matset_name = matset_itr.name();
-                if(::conduit::blueprint::mesh::matset::is_multi_buffer(matset) &&
-                   (!matset.has_child("material_map")))
-                {
-                    std::vector<std::string> matnames;
-                    ::conduit::blueprint::mesh::matset::get_material_names(matset,
-                                                                           matnames);
-                    for(const std::string &matname : matnames)
-                    {
-                        matnames_for_matset[matset_name][matname];
-                    }
-                }
-            }
-        }
-    }
-}
-
-//-------------------------------------------------------------------------
-static void
 remove_generated_multibuffer_material_maps(Node &index,
                                            const Node &matnames_for_matset)
 {
@@ -364,7 +327,7 @@ void
 generate_index(const conduit::Node &mesh,
                const std::string &ref_path,
                Node &index_out,
-               int root,
+               const int root,
                MPI_Comm comm)
 {
     // we need a list of all possible topos, coordsets, etc
@@ -376,8 +339,8 @@ generate_index(const conduit::Node &mesh,
     // index, gather missing entries, and union the results together
     // to create an accurate global index.
 
-    int par_size = relay::mpi::size(comm);
-    int par_rank = relay::mpi::rank(comm);
+    const int par_size = relay::mpi::size(comm);
+    const int par_rank = relay::mpi::rank(comm);
 
     if(root < 0 || root >= par_size)
     {
@@ -404,7 +367,36 @@ generate_index(const conduit::Node &mesh,
 
     if(local_num_domains > 0)
     {
-        collect_generated_multibuffer_matnames(mesh, local_matnames_for_matset);
+        //
+        // Collect material names for each matset
+        //
+        NodeConstIterator dom_itr = mesh.children();
+        while (dom_itr.has_next())
+        {
+            const Node &domain = dom_itr.next();
+            if (domain.has_child("matsets"))
+            {
+                const Node &matsets = domain["matsets"];
+                NodeConstIterator matset_itr = matsets.children();
+                while(matset_itr.has_next())
+                {
+                    const Node &matset = matset_itr.next();
+                    const std::string matset_name = matset_itr.name();
+                    if(::conduit::blueprint::mesh::matset::is_multi_buffer(matset) &&
+                       (! matset.has_child("material_map")))
+                    {
+                        std::vector<std::string> matnames;
+                        ::conduit::blueprint::mesh::matset::get_material_names(matset,
+                                                                               matnames);
+                        for (const std::string &matname : matnames)
+                        {
+                            local_matnames_for_matset[matset_name][matname];
+                        }
+                    }
+                }
+            }
+        }
+
         ::conduit::blueprint::mesh::generate_index(mesh,
                                                    ref_path,
                                                    global_num_domains,
