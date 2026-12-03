@@ -702,6 +702,9 @@ TEST(conduit_blueprint_mesh_polytopal, to_polytopal_single_domain_original_ids)
     {
         Node& domain_0 = mesh["domain_000000"];
         test_polytopal_create_coarse_domain_2d(domain_0);
+        // The helper adds an adjset referencing a fine neighbor domain
+        // (domain 1 on rank 1) that does not exist in this single-domain test.
+        domain_0.remove("adjsets");
         EXPECT_FALSE(domain_0.has_path("fields/original_element_ids"));
     }
 
