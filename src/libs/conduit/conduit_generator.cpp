@@ -15,6 +15,7 @@
 //-----------------------------------------------------------------------------
 #include <stdio.h>
 #include <cstdlib>
+#include <cerrno>
 
 //-----------------------------------------------------------------------------
 // -- json includes and namespace --
@@ -115,10 +116,10 @@ public:
 
     // converts c-string to double
     static double string_to_double(const char *txt_value);
-    // converts c-string to long
-    static long int string_to_long(const char *txt_value);
-    // converts c-string to unsigned long
-    static unsigned long int string_to_unsigned_long(const char *txt_value);
+    // converts c-string to long long
+    static long long int string_to_long(const char *txt_value);
+    // converts c-string to unsigned long long
+    static unsigned long long int string_to_unsigned_long(const char *txt_value);
 
     static index_t parse_leaf_dtype_name(const std::string &dtype_name);
 
@@ -431,19 +432,19 @@ Generator::Parser::string_to_double(const char *txt_value)
 }
 
 //---------------------------------------------------------------------------//
-long int
+long long int
 Generator::Parser::string_to_long(const char *txt_value)
 {
     char *val_end = NULL;
-    return strtol(txt_value,&val_end,10);
+    return strtoll(txt_value,&val_end,10);
 }
 
 //---------------------------------------------------------------------------//
-unsigned long int
+unsigned long long int
 Generator::Parser::string_to_unsigned_long(const char *txt_value)
 {
     char *val_end = NULL;
-    return strtoul(txt_value,&val_end,10);
+    return strtoull(txt_value,&val_end,10);
 }
 
 //---------------------------------------------------------------------------//
@@ -479,13 +480,13 @@ Generator::Parser::JSON::json_to_numeric_dtype(const conduit_json::Value &jvalue
     index_t res = DataType::EMPTY_ID;
     if(jvalue.IsNumber())
     {
-        // TODO: We could have better logic for dealing with int vs uint
-        if(jvalue.IsUint64() ||
-           jvalue.IsInt64()  ||
-           jvalue.IsUint()   ||
-           jvalue.IsInt())
+        if(jvalue.IsInt64())
         {
             res  = DataType::INT64_ID; // for int
+        }
+        else if(jvalue.IsUint64())
+        {
+            res  = DataType::UINT64_ID;
         }
         else if(jvalue.IsDouble())
         {
@@ -520,23 +521,35 @@ Generator::Parser::JSON::check_homogenous_json_array(const conduit_json::Value &
 
     index_t val_type = json_to_numeric_dtype(jvalue[(conduit_json::SizeType)0]);
     bool homogenous  = (val_type != DataType::EMPTY_ID);
+    bool has_negative = jvalue[(conduit_json::SizeType)0].IsInt64() &&
+                        jvalue[(conduit_json::SizeType)0].GetInt64() < 0;
 
     for (conduit_json::SizeType i = 1; i < jvalue.Size() && homogenous; i++)
     {
         index_t curr_val_type = json_to_numeric_dtype(jvalue[i]);
-        if(val_type == DataType::INT64_ID  &&
-           curr_val_type ==  DataType::FLOAT64_ID)
-        {
-            // promote to a double (may be lossy in some cases)
-            val_type = DataType::FLOAT64_ID;
-        }
-        else if(curr_val_type == DataType::EMPTY_ID)
+        has_negative |= jvalue[i].IsInt64() && jvalue[i].GetInt64() < 0;
+        if(curr_val_type == DataType::EMPTY_ID)
         {
             // non homogenous inline
             homogenous = false;
             val_type = DataType::EMPTY_ID;
         }
+        else if(val_type == DataType::FLOAT64_ID ||
+                curr_val_type == DataType::FLOAT64_ID)
+        {
+            // promote to a double (may be lossy in some cases)
+            val_type = DataType::FLOAT64_ID;
+        }
+        else if(val_type == DataType::UINT64_ID ||
+                curr_val_type == DataType::UINT64_ID)
+        {
+            val_type = DataType::UINT64_ID;
+        }
     }
+
+    // Negative values and large unsigned values cannot share an integer type.
+    if(val_type == DataType::UINT64_ID && has_negative)
+        val_type = DataType::FLOAT64_ID;
 
     return val_type;
 }
@@ -1079,9 +1092,9 @@ Generator::Parser::JSON::parse_inline_value(const conduit_json::Value &jvalue,
                         << "number of elements in JSON array is more"
                         << "than dtype can hold");
 
-        if(hval_type == DataType::INT64_ID)
+        if(hval_type == DataType::INT64_ID || hval_type == DataType::UINT64_ID)
         {
-            if(node.dtype().is_unsigned_integer())
+            if(hval_type == DataType::UINT64_ID || node.dtype().is_unsigned_integer())
             {
                 parse_json_uint64_array(jvalue,node);
             }
@@ -1272,7 +1285,13 @@ Generator::Parser::JSON::walk_pure_json_schema(Node *node,
     else if (jvalue.IsArray())
     {
         index_t hval_type = check_homogenous_json_array(jvalue);
-        if(hval_type == DataType::INT64_ID)
+        if(hval_type == DataType::UINT64_ID)
+        {
+            node->set(DataType::uint64(jvalue.Size()));
+            uint64_array vals = node->value();
+            parse_json_uint64_array(jvalue,vals);
+        }
+        else if(hval_type == DataType::INT64_ID)
         {
             node->set(DataType::int64(jvalue.Size()));
             int64_array vals = node->value();
@@ -1950,9 +1969,21 @@ Generator::Parser::YAML::yaml_leaf_to_numeric_dtype(const char *txt_value)
     index_t res = DataType::EMPTY_ID;
     if(string_is_integer(txt_value))
     {
-        res = DataType::INT64_ID;
+        char *val_end = NULL;
+        errno = 0;
+        long long int val = strtoll(txt_value,&val_end,10);
+        if(errno != ERANGE)
+            return DataType::INT64_ID;
+
+        if(val > 0)
+        {
+            errno = 0;
+            strtoull(txt_value,&val_end,10);
+            if(errno != ERANGE)
+                return DataType::UINT64_ID;
+        }
     }
-    else if(string_is_double(txt_value))
+    if(string_is_double(txt_value))
     {
         res = DataType::FLOAT64_ID;
     }
@@ -2102,7 +2133,7 @@ Generator::Parser::YAML::parse_inline_value(yaml_document_t *yaml_doc,
                         << "number of elements in YAML array is more"
                         << "than dtype can hold");
 
-        if (hval_type == DataType::INT64_ID)
+        if (hval_type == DataType::INT64_ID || hval_type == DataType::UINT64_ID)
         {
             if (node.dtype().is_unsigned_integer())
             {
@@ -2298,6 +2329,7 @@ Generator::Parser::YAML::check_homogenous_yaml_numeric_sequence(const Node &node
     index_t res = DataType::EMPTY_ID;
     seq_size = -1;
     bool ok = true;
+    bool has_negative = false;
     index_t cld_idx;
     for (cld_idx = 0; cld_idx < get_yaml_sequence_length(yaml_node); cld_idx ++)
     {
@@ -2312,6 +2344,8 @@ Generator::Parser::YAML::check_homogenous_yaml_numeric_sequence(const Node &node
         {
             // check for integers, then widen to floats
             index_t child_dtype_id = yaml_leaf_to_numeric_dtype(get_yaml_string(yaml_child));
+            has_negative |= child_dtype_id == DataType::INT64_ID &&
+                            string_to_long(get_yaml_string(yaml_child)) < 0;
             if (child_dtype_id == DataType::EMPTY_ID)
             {
                 ok = false;
@@ -2322,10 +2356,14 @@ Generator::Parser::YAML::check_homogenous_yaml_numeric_sequence(const Node &node
                 // good so far, promote to child's dtype
                 res = child_dtype_id;
             }
-            else if (res == DataType::INT64_ID && child_dtype_id == DataType::FLOAT64_ID)
+            else if (res == DataType::FLOAT64_ID || child_dtype_id == DataType::FLOAT64_ID)
             {
                 // promote to float64
                 res = DataType::FLOAT64_ID;
+            }
+            else if (res == DataType::UINT64_ID || child_dtype_id == DataType::UINT64_ID)
+            {
+                res = DataType::UINT64_ID;
             }
         }
         else
@@ -2344,6 +2382,10 @@ Generator::Parser::YAML::check_homogenous_yaml_numeric_sequence(const Node &node
     {
         res = DataType::EMPTY_ID;
     }
+
+    // Negative values and large unsigned values cannot share an integer type.
+    if(res == DataType::UINT64_ID && has_negative)
+        res = DataType::FLOAT64_ID;
 
     return res;
 }
@@ -2431,11 +2473,16 @@ void
 Generator::Parser::YAML::parse_yaml_inline_leaf(const char *yaml_txt,
                                                 Node &node)
 {
-    if (string_is_integer(yaml_txt))
+    index_t dtype_id = yaml_leaf_to_numeric_dtype(yaml_txt);
+    if (dtype_id == DataType::INT64_ID)
     {
         node.set(static_cast<int64>(string_to_long(yaml_txt)));
     }
-    else if (string_is_double(yaml_txt))
+    else if (dtype_id == DataType::UINT64_ID)
+    {
+        node.set(static_cast<uint64>(string_to_unsigned_long(yaml_txt)));
+    }
+    else if (dtype_id == DataType::FLOAT64_ID)
     {
         node.set(static_cast<float64>(string_to_double(yaml_txt)));
     }
@@ -3038,9 +3085,9 @@ Generator::Parser::YAML::walk_pure_yaml_schema(Node *node,
                                                                    yaml_node,
                                                                    seq_size);
 
-        if (hval_type == DataType::INT64_ID)
+        if (hval_type == DataType::INT64_ID || hval_type == DataType::UINT64_ID)
         {
-            if (node->dtype().is_unsigned_integer())
+            if (hval_type == DataType::UINT64_ID || node->dtype().is_unsigned_integer())
             {
                 node->set(DataType::uint64(seq_size));
                 uint64_array vals = node->value();
