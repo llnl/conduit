@@ -4989,6 +4989,8 @@ struct accessor_traits<const int32 *>
  * @param[inout] faceHashToFaceId A map to contain face hashes to face ids. It is used to make unique faces.
  * @param[out] subelements_connectivity A vector containing subelement connectivity (face definitions).
  * @param[out] subelements_sizes A vector containing subelement sizes.
+ * @param[inout] sorted_face_indices Scratch storage reused for larger faces to
+ *               avoid constructing a fresh vector for each face.
  *
  * @return The face id.
  */
