@@ -4938,6 +4938,28 @@ mesh::topology::unstructured::to_polytopal(const Node &topo,
 namespace detail
 {
 
+constexpr index_t MAX_STACK_FACE_VERTICES = 4;
+
+// Used by get_unique_face() for the stack-backed fast path where
+// face_size <= MAX_STACK_FACE_VERTICES. Keeping this path out of std::sort
+// avoids a GCC 13 -Warray-bounds warning from libstdc++: std::sort inlines a
+// final insertion-sort step with a 16-element threshold, and GCC diagnoses that
+// threshold path as indexing past stack_face_indices[MAX_STACK_FACE_VERTICES].
+static void sort_face_indices(index_t *values, index_t size)
+{
+    for(index_t i = 1; i < size; i++)
+    {
+        const index_t value = values[i];
+        index_t j = i;
+        while(j > 0 && value < values[j - 1])
+        {
+            values[j] = values[j - 1];
+            j--;
+        }
+        values[j] = value;
+    }
+}
+
 template <typename IndexAccessor>
 struct accessor_traits
 {
@@ -4975,16 +4997,30 @@ ConnectivityType get_unique_face(const ConnectivityType *face_indices,
                                  index_t face_size,
                                  std::map<uint64, ConnectivityType> &faceHashToFaceId,
                                  std::vector<ConnectivityType> &subelements_connectivity,
-                                 std::vector<ConnectivityType> &subelements_sizes)
+                                 std::vector<ConnectivityType> &subelements_sizes,
+                                 std::vector<index_t> &sorted_face_indices)
 {
-    std::vector<index_t> sorted_face_indices(face_size);
-    for (index_t vi = 0; vi < face_size; vi++)
+    uint64 faceHash = 0;
+    if(face_size <= MAX_STACK_FACE_VERTICES)
     {
-        sorted_face_indices[vi] = static_cast<index_t>(face_indices[vi]);
+        index_t stack_face_indices[MAX_STACK_FACE_VERTICES];
+        for(index_t vi = 0; vi < face_size; vi++)
+        {
+            stack_face_indices[vi] = static_cast<index_t>(face_indices[vi]);
+        }
+        sort_face_indices(stack_face_indices, face_size);
+        faceHash = conduit::utils::hash(stack_face_indices, static_cast<unsigned int>(face_size));
     }
-    // Sort the face's vertices so we can make a faceId for it.
-    std::sort(sorted_face_indices.begin(), sorted_face_indices.end());
-    const auto faceHash = conduit::utils::hash(sorted_face_indices.data(), static_cast<unsigned int>(face_size));
+    else
+    {
+        sorted_face_indices.resize(face_size);
+        for(index_t vi = 0; vi < face_size; vi++)
+        {
+            sorted_face_indices[vi] = static_cast<index_t>(face_indices[vi]);
+        }
+        std::sort(sorted_face_indices.begin(), sorted_face_indices.end());
+        faceHash = conduit::utils::hash(sorted_face_indices.data(), static_cast<unsigned int>(face_size));
+    }
 
     auto it = faceHashToFaceId.find(faceHash);
     ConnectivityType faceId{};
@@ -5029,7 +5065,9 @@ void define_faces_and_element(const ShapeType &shape,
                               std::vector<ConnectivityType> &subelements_connectivity,
                               std::vector<ConnectivityType> &subelements_sizes)
 {
-    std::vector<ConnectivityType> face_indices;
+    ConnectivityType stack_face_indices[MAX_STACK_FACE_VERTICES];
+    std::vector<ConnectivityType> large_face_indices;
+    std::vector<index_t> sorted_face_indices;
 
     const auto src_element_num_faces = shape.num_faces();
     for (index_t fi = 0; fi < src_element_num_faces; fi++)
@@ -5037,18 +5075,25 @@ void define_faces_and_element(const ShapeType &shape,
         // Get the current face's vertices (numbered starting at 0).
         index_t faceVertexSize = 0;
         const index_t *faceVertexIds = shape.get_face(fi, faceVertexSize);
-        face_indices.resize(faceVertexSize);
+
+        ConnectivityType *face_indices = stack_face_indices;
+        if(faceVertexSize > MAX_STACK_FACE_VERTICES)
+        {
+            large_face_indices.resize(faceVertexSize);
+            face_indices = large_face_indices.data();
+        }
 
         // Translate the faceVertexIds to the current element's actual vertices.
         for (index_t vi = 0; vi < faceVertexSize; vi++)
         {
             face_indices[vi] = src_elements_connectivity[src_element_offset + faceVertexIds[vi]];
         }
-        const auto faceId = get_unique_face(face_indices.data(),
+        const auto faceId = get_unique_face(face_indices,
                                             faceVertexSize,
                                             faceHashToFaceId,
                                             subelements_connectivity,
-                                            subelements_sizes);
+                                            subelements_sizes,
+                                            sorted_face_indices);
 
         // Reference the face in the element connectivity
         elements_connectivity.push_back(faceId);
@@ -5144,6 +5189,7 @@ void unstructured_mixed_to_polyhedral(const conduit::Node &topo, conduit::Node &
     std::vector<ConnectivityType> elements_sizes;
     std::vector<ConnectivityType> subelements_connectivity;
     std::vector<ConnectivityType> subelements_sizes;
+    std::vector<index_t> sorted_face_indices;
 
     // Iterate over each mixed element and define it as a polyhedron.
     namespace bpiter = conduit::blueprint::mesh::utils::topology;
@@ -5157,7 +5203,8 @@ void unstructured_mixed_to_polyhedral(const conduit::Node &topo, conduit::Node &
                                                     e.subelement_ids[fi].size(),
                                                     faceHashToFaceId,
                                                     subelements_connectivity,
-                                                    subelements_sizes);
+                                                    subelements_sizes,
+                                                    sorted_face_indices);
                 elements_connectivity.push_back(faceId);
             }
             elements_sizes.push_back(e.subelement_ids.size());
