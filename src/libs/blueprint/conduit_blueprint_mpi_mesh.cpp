@@ -91,7 +91,7 @@ struct PolyBndry
 };
 
 //-------------------------------------------------------------------------
-static bool
+static void
 build_index_delta(const Node &local,
                   const Node &baseline,
                   const std::string &path,
@@ -100,34 +100,31 @@ build_index_delta(const Node &local,
 {
     delta.reset();
 
-    if(path.empty())
+    if (path.empty())
     {
-        if(local.dtype().is_empty())
+        if (local.dtype().is_empty())
         {
-            return false;
+            return;
         }
 
-        if(baseline.dtype().is_empty())
+        if (baseline.dtype().is_empty())
         {
             delta.set(local);
-            return true;
+            return;
         }
     }
 
-    if(local.dtype().is_object() && baseline.dtype().is_object())
+    if (local.dtype().is_object() && baseline.dtype().is_object())
     {
-        bool res = false;
-
         NodeConstIterator local_itr = local.children();
-        while(local_itr.has_next())
+        while (local_itr.has_next())
         {
             const Node &local_child = local_itr.next();
             const std::string child_name = local_itr.name();
 
-            if(!baseline.has_child(child_name))
+            if (! baseline.has_child(child_name))
             {
                 delta.add_child(child_name).set(local_child);
-                res = true;
             }
             else
             {
@@ -135,31 +132,31 @@ build_index_delta(const Node &local,
                 const std::string child_path = path.empty() ?
                                                child_name :
                                                path + "/" + child_name;
-                if(build_index_delta(local_child,
-                                     baseline.child(child_name),
-                                     child_path,
-                                     child_delta,
-                                     conflict_path))
+                build_index_delta(local_child,
+                                  baseline.child(child_name),
+                                  child_path,
+                                  child_delta,
+                                  conflict_path);
+                if(!child_delta.dtype().is_empty())
                 {
                     delta.add_child(child_name).set(child_delta);
-                    res = true;
                 }
             }
         }
 
-        return res;
+        return;
     }
 
     Node diff_info;
-    if(local.diff(baseline, diff_info, CONDUIT_EPSILON, true))
+    if (local.diff(baseline, diff_info, CONDUIT_EPSILON, true))
     {
-        if(conflict_path.empty())
+        if (conflict_path.empty())
         {
             conflict_path = path.empty() ? std::string("/") : path;
         }
     }
 
-    return false;
+    return;
 }
 
 //-----------------------------------------------------------------------------
@@ -328,11 +325,11 @@ generate_index(const conduit::Node &mesh,
 
     Node local_idx_delta, local_matnames_delta;
     std::string local_conflict_path;
-    bool has_idx_delta = build_index_delta(local_idx,
-                                           root_idx,
-                                           "",
-                                           local_idx_delta,
-                                           local_conflict_path);
+    build_index_delta(local_idx,
+                      root_idx,
+                      "",
+                      local_idx_delta,
+                      local_conflict_path);
 
     //
     // local_matnames_for_matset is a set of material names for each matset,
@@ -340,7 +337,6 @@ generate_index(const conduit::Node &mesh,
     // different material names is expected, so this is set subtraction instead
     // of a conflict-producing diff.
     //
-    bool has_matnames_delta = false;
     NodeConstIterator local_matset_itr = local_matnames_for_matset.children();
     while(local_matset_itr.has_next())
     {
@@ -350,7 +346,6 @@ generate_index(const conduit::Node &mesh,
         if(!root_matnames_for_matset.has_child(matset_name))
         {
             local_matnames_delta[matset_name].set(local_matnames);
-            has_matnames_delta = true;
         }
         else
         {
@@ -366,7 +361,6 @@ generate_index(const conduit::Node &mesh,
                 if(!root_matnames.has_child(matname))
                 {
                     local_matnames_delta[matset_name][matname];
-                    has_matnames_delta = true;
                 }
             }
         }
@@ -440,7 +434,8 @@ generate_index(const conduit::Node &mesh,
     // end parallel error handling for conflicts between ranks
 
     Node n_has_delta, n_global_num_delta_ranks;
-    n_has_delta = (has_idx_delta || has_matnames_delta) ? 1 : 0;
+    n_has_delta = (!local_idx_delta.dtype().is_empty() ||
+                   !local_matnames_delta.dtype().is_empty()) ? 1 : 0;
     relay::mpi::sum_all_reduce(n_has_delta,
                                n_global_num_delta_ranks,
                                comm);
