@@ -81,21 +81,26 @@ namespace io
 
 #ifdef CONDUIT_RELAY_IO_MPI_ENABLED
 //-----------------------------------------------------------------------------
-int
+index_t
 find_root_file_writer(index_t local_num_domains, MPI_Comm comm)
 {
     const int par_size = relay::mpi::size(comm);
     const int par_rank = relay::mpi::rank(comm);
 
-    Node n_local_root, n_global_root;
-    n_local_root = local_num_domains > 0 ? par_rank : par_size;
+    Node n_local, n_global;
+    n_local = local_num_domains > 0 ? par_rank : par_size;
 
-    relay::mpi::min_all_reduce(n_local_root,
-                               n_global_root,
-                               comm);
+    relay::mpi::min_all_reduce(n_local, n_global, comm);
 
-    const int root_file_writer = n_global_root.to_int();
-    return root_file_writer == par_size ? -1 : root_file_writer;
+    const index_t root_file_writer = n_global.to_index_t();
+    if (root_file_writer == par_size)
+    {
+        return -1;
+    }
+    else
+    {
+        return root_file_writer;
+    }
 }
 #endif
 
@@ -1607,7 +1612,7 @@ void write_mesh(const Node &mesh,
         }
     }
 
-    int root_file_writer = 0;
+    index_t root_file_writer = 0;
     if(local_num_domains == 0)
     {
         root_file_writer = -1;

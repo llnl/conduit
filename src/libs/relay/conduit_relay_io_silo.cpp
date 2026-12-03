@@ -9148,7 +9148,7 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
         num_files = global_num_domains;
     }
 
-    int root_file_writer = 0;
+    index_t root_file_writer = 0;
     if(local_num_domains == 0)
     {
         root_file_writer = -1;
