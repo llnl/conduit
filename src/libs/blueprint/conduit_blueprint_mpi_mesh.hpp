@@ -66,6 +66,15 @@ void CONDUIT_BLUEPRINT_API generate_index(const conduit::Node &mesh,
                                           Node &index_out,
                                           MPI_Comm comm);
 
+// Like generate_index(mesh, ref_path, index_out, comm), but lets callers
+// choose the MPI rank that seeds the index before missing entries are gathered
+// and the final index is broadcast to all ranks.
+void CONDUIT_BLUEPRINT_API generate_index(const conduit::Node &mesh,
+                                          const std::string &ref_path,
+                                          Node &index_out,
+                                          const int root,
+                                          MPI_Comm comm);
+
 //
 //  note: the to_poly methods require a structured grid 
 //        with an adjset

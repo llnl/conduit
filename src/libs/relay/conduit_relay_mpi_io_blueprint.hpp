@@ -50,6 +50,12 @@ namespace io
 {
 
 //-----------------------------------------------------------------------------
+// Find the lowest MPI rank that has local domains to write.
+//-----------------------------------------------------------------------------
+int CONDUIT_RELAY_API find_root_file_writer(index_t local_num_domains,
+                                            MPI_Comm comm);
+
+//-----------------------------------------------------------------------------
 // -- begin conduit::relay::mpi::io::blueprint --
 //-----------------------------------------------------------------------------
 namespace blueprint

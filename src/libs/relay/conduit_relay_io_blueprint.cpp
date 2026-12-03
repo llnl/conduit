@@ -79,6 +79,31 @@ namespace mpi
 namespace io
 {
 
+#ifdef CONDUIT_RELAY_IO_MPI_ENABLED
+//-----------------------------------------------------------------------------
+index_t
+find_root_file_writer(index_t local_num_domains, MPI_Comm comm)
+{
+    const int par_size = relay::mpi::size(comm);
+    const int par_rank = relay::mpi::rank(comm);
+
+    Node n_local, n_global;
+    n_local = local_num_domains > 0 ? par_rank : par_size;
+
+    relay::mpi::min_all_reduce(n_local, n_global, comm);
+
+    const index_t root_file_writer = n_global.to_index_t();
+    if (root_file_writer == par_size)
+    {
+        return -1;
+    }
+    else
+    {
+        return root_file_writer;
+    }
+}
+#endif
+
 //-----------------------------------------------------------------------------
 // -- begin conduit::relay::io::<mpi>::blueprint
 //-----------------------------------------------------------------------------
@@ -1587,31 +1612,14 @@ void write_mesh(const Node &mesh,
         }
     }
 
-    int root_file_writer = 0;
+    index_t root_file_writer = 0;
     if(local_num_domains == 0)
     {
         root_file_writer = -1;
     }
 #ifdef CONDUIT_RELAY_IO_MPI_ENABLED
-    // Rank 0 could have an empty domain, so we have to check
-    // to find someone with a data set to write out the root file.
-    Node out;
-    out = local_num_domains;
-    Node rcv;
-
-    mpi::all_gather_using_schema(out, rcv, mpi_comm);
-    root_file_writer = -1;
-    int* res_ptr = (int*)rcv.data_ptr();
-    for(int i = 0; i < par_size; ++i)
-    {
-        if(res_ptr[i] != 0)
-        {
-            root_file_writer = i;
-            break;
-        }
-    }
-
-    MPI_Barrier(mpi_comm);
+    root_file_writer = find_root_file_writer(local_num_domains,
+                                             mpi_comm);
 #endif
 
     if(root_file_writer == -1)
@@ -1624,10 +1632,14 @@ void write_mesh(const Node &mesh,
     Node bp_idx;
 #ifdef CONDUIT_RELAY_IO_MPI_ENABLED
     // Collective call: all ranks must enter, including ranks with no domains.
-    ::conduit::blueprint::mpi::mesh::generate_index(multi_dom,
-                                                    opts_mesh_name,
-                                                    bp_idx[opts_mesh_name],
-                                                    mpi_comm);
+    if(root_file_writer != -1)
+    {
+        ::conduit::blueprint::mpi::mesh::generate_index(multi_dom,
+                                                        opts_mesh_name,
+                                                        bp_idx[opts_mesh_name],
+                                                        root_file_writer,
+                                                        mpi_comm);
+    }
 #else
     if(local_num_domains > 0)
     {
