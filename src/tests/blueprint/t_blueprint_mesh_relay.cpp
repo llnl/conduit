@@ -1027,7 +1027,7 @@ TEST(conduit_blueprint_mesh_relay, test_compression_opts)
          ,std::make_pair("gzip_l1",   "METHOD=GZIP LEVEL=1")
          ,std::make_pair("gzip_l9",   "METHOD=GZIP LEVEL=9")
          ,std::make_pair("zfp_r16",  "METHOD=ZFP RATE=16")
-         ,std::make_pair("zfp_r8",  "METHOD=ZFP RATE=4")
+         ,std::make_pair("zfp_r8",  "METHOD=ZFP RATE=8")
          ,std::make_pair("zfp_r4",  "METHOD=ZFP RATE=4")
     };
 

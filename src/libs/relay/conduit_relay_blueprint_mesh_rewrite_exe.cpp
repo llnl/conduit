@@ -4,7 +4,7 @@
 
 //-----------------------------------------------------------------------------
 ///
-/// file: conduit_relay_blueprint_mesh_convert_exe.cpp
+/// file: conduit_relay_blueprint_mesh_rewrite_exe.cpp
 ///
 //-----------------------------------------------------------------------------
 
@@ -31,7 +31,7 @@ using namespace conduit::relay;
 void
 usage()
 {
-    std::cout << "usage: conduit_relay_blueprint_mesh_convert{_mpi} {input root file} {output file base} [--write-protocol protocol] [--opts filename] [--help]"
+    std::cout << "usage: conduit_relay_blueprint_mesh_rewrite{_mpi} {input root file} {output file base} [--write-protocol protocol] [--opts filename] [--help]"
               << std::endl << std::endl 
               << " optional arguments:"
               << std::endl
