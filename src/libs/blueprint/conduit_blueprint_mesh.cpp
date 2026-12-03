@@ -4977,10 +4977,10 @@ ConnectivityType get_unique_face(const ConnectivityType *face_indices,
                                  std::vector<ConnectivityType> &subelements_connectivity,
                                  std::vector<ConnectivityType> &subelements_sizes)
 {
-    std::vector<index_t> sorted_face_indices(static_cast<size_t>(face_size));
+    std::vector<index_t> sorted_face_indices(face_size);
     for (index_t vi = 0; vi < face_size; vi++)
     {
-        sorted_face_indices[static_cast<size_t>(vi)] = static_cast<index_t>(face_indices[vi]);
+        sorted_face_indices[vi] = static_cast<index_t>(face_indices[vi]);
     }
     // Sort the face's vertices so we can make a faceId for it.
     std::sort(sorted_face_indices.begin(), sorted_face_indices.end());
@@ -5037,13 +5037,12 @@ void define_faces_and_element(const ShapeType &shape,
         // Get the current face's vertices (numbered starting at 0).
         index_t faceVertexSize = 0;
         const index_t *faceVertexIds = shape.get_face(fi, faceVertexSize);
-        face_indices.resize(static_cast<size_t>(faceVertexSize));
+        face_indices.resize(faceVertexSize);
 
         // Translate the faceVertexIds to the current element's actual vertices.
         for (index_t vi = 0; vi < faceVertexSize; vi++)
         {
-            face_indices[static_cast<size_t>(vi)] =
-                src_elements_connectivity[src_element_offset + faceVertexIds[vi]];
+            face_indices[vi] = src_elements_connectivity[src_element_offset + faceVertexIds[vi]];
         }
         const auto faceId = get_unique_face(face_indices.data(),
                                             faceVertexSize,
