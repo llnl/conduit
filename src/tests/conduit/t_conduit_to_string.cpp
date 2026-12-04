@@ -12,6 +12,7 @@
 #include "conduit.hpp"
 
 #include <iostream>
+#include <limits>
 #include "gtest/gtest.h"
 using namespace conduit;
 
@@ -67,6 +68,32 @@ TEST(conduit_to_string, opts)
     EXPECT_EQ(n.to_json(opts),res);
 }
 
+
+//-----------------------------------------------------------------------------
+TEST(conduit_to_string, float64_round_trip)
+{
+    float64 values[2] = {1.0 + std::numeric_limits<float64>::epsilon(),
+                         9007199254740991.0};
+    Node n;
+    n["scalar"] = values[0];
+    n["array"].set(values,2);
+
+    const std::string protocols[] = {"json", "yaml", "conduit_json"};
+    for(const std::string &protocol : protocols)
+    {
+        SCOPED_TRACE(protocol);
+        Node parsed;
+        parsed.parse(n.to_string(protocol),protocol);
+
+        ASSERT_TRUE(parsed["scalar"].dtype().is_float64());
+        EXPECT_EQ(values[0],parsed["scalar"].as_float64());
+        ASSERT_TRUE(parsed["array"].dtype().is_float64());
+        float64_array result = parsed["array"].as_float64_array();
+        ASSERT_EQ(2,result.number_of_elements());
+        EXPECT_EQ(values[0],result[0]);
+        EXPECT_EQ(values[1],result[1]);
+    }
+}
 
 //-----------------------------------------------------------------------------
 TEST(conduit_to_string, conduit_to_summary_string_obj)
