@@ -3062,6 +3062,7 @@ Generator::Parser::YAML::walk_pure_yaml_schema(Node *node,
         else
         {
             // general case (not a numeric array)
+            schema->set(DataType::list());
             for (index_t cld_idx = 0; cld_idx < get_yaml_sequence_length(yaml_node); cld_idx ++)
             {
                 yaml_node_t *yaml_child = fetch_yaml_node_from_list(yaml_doc, yaml_node, cld_idx);
