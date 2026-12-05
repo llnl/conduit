@@ -1591,11 +1591,19 @@ match their domain IDs. An excerpt for a mesh with five domains is:
             file: [0, 0, 1, 2, 2]
             domain: [4, 0, 3, 2, 1]
 
-Each position pairs an output file number with a domain ID. Domain 3 is
-stored at ``/domain_003`` in ``output/file_01.hdf5``. Domains 1 and 2
-share ``output/file_02.hdf5`` but use separate groups. Paths are relative
-to the root file's directory. A complete root file also needs the usual
-mesh index and protocol metadata.
+Each position pairs an output file number with a domain ID. The
+``{file:02d}`` and ``{domain:03d}`` placeholders format the two values as
+zero-padded integers. The colon between the file and the group separates
+their paths. Domain 3 is stored at ``/domain_003`` in
+``output/file_01.hdf5``. Domains 1 and 2 share ``output/file_02.hdf5``
+but use separate groups. This permits different numbers of domains in
+each file and different layouts for each mesh in the root file.
+
+File paths are relative to the root file's directory. A mesh using
+``state/partition_pattern`` does not need the legacy root-level
+``file_pattern``, ``tree_pattern``, ``number_of_files``, or
+``number_of_trees`` to locate its domains. A complete root file still
+needs a valid Blueprint mesh index.
 
 **Example of a Basic Root File:**
 
