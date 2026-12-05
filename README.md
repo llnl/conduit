@@ -30,7 +30,7 @@ Citation
 ===========
 
 See the [citation guide](https://llnl-conduit.readthedocs.io/en/latest/citing.html)
-for references and BibTeX entries.
+for the recommended reference and BibTeX entry.
 
 License
 ===========
