@@ -25,6 +25,9 @@ wrap your mind around the basic mechanics of describing a mesh:
 
 * The :ref:`examples` section details functions that to generate several flavors of exemplar meshes.
 
+.. contents:: On this page
+   :local:
+   :depth: 4
 
 
 Protocol
