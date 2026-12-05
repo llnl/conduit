@@ -14,7 +14,7 @@ module f_conduit_node_int32
 
   use iso_c_binding
   use fruit
-  use conduit
+  use conduit, index_kind => CONDUIT_INDEX_KIND
   use conduit_endianness_enum
   implicit none
 
@@ -73,7 +73,7 @@ contains
         ! Node n; 
         cnode = conduit_node_create()
         ! Node n.set_int32_ptr(data,5);
-        call conduit_node_set_int32_ptr(cnode,data,5_8)
+        call conduit_node_set_int32_ptr(cnode,data,5_index_kind)
         ! n.print_detailed();
         call conduit_node_print_detailed(cnode)
         ! index_t nele = n.dtype().number_of_elements();
@@ -106,7 +106,7 @@ contains
         ! Node n; 
         cnode = conduit_node_create()
         ! n.set_external_int32_ptr(data,5);
-        call conduit_node_set_external_int32_ptr(cnode,data,5_8)
+        call conduit_node_set_external_int32_ptr(cnode,data,5_index_kind)
         call assert_true( logical(conduit_node_is_data_external(cnode) .eqv. .true. ))
         ! change the first element in the array
         ! so we can check the external semantics
@@ -139,8 +139,8 @@ contains
         integer res
         integer i
         integer(4), pointer :: f_arr(:)
-        integer(C_SIZE_T) endianness
-        endianness = int(conduit_endianness_default_id,8)
+        integer(index_kind) endianness
+        endianness = int(conduit_endianness_default_id,index_kind)
         
         !----------------------------------------------------------------------
         call set_case_name("t_node_set_external_int32_ptr_detailed")
@@ -157,7 +157,8 @@ contains
         ! Node n; 
         cnode = conduit_node_create()
         ! n.set_external_int32_ptr(data,5,0,4,4,Endianness::DEFAULT_ID);
-        call conduit_node_set_external_int32_ptr_detailed(cnode, data, 5_8, 0_8, 4_8, 4_8,endianness)
+        call conduit_node_set_external_int32_ptr_detailed(cnode, data, 5_index_kind, &
+            0_index_kind, 4_index_kind, 4_index_kind,endianness)
 
         call assert_true( logical(conduit_node_is_data_external(cnode) .eqv. .true. ))
         ! change the first element in the array
@@ -237,7 +238,7 @@ contains
         ! Node n; 
         cnode = conduit_node_create()
         ! n.set_external_int32_ptr(data,5);
-        call conduit_node_set_int32_ptr(cnode,data,5_8)
+        call conduit_node_set_int32_ptr(cnode,data,5_index_kind)
         ! n.print_detailed();
         call conduit_node_print_detailed(cnode)
         ! index_t nele = n.dtype().number_of_elements();
@@ -342,7 +343,7 @@ contains
         ! Node n; 
         cnode = conduit_node_create()
         ! n.set_external_int32_ptr(data,5);
-        call conduit_node_set_path_int32_ptr(cnode,"my_sub",data,5_8)
+        call conduit_node_set_path_int32_ptr(cnode,"my_sub",data,5_index_kind)
         ! n.print_detailed();
         call conduit_node_print_detailed(cnode)
         ! int32 *res_ptr = n.as_int32_ptr()
@@ -383,7 +384,7 @@ contains
         ! Node n; 
         cnode = conduit_node_create()
         ! n.set_external_int32_ptr(data,5);
-        call conduit_node_set_path_external_int32_ptr(cnode,"my_sub",data,5_8)
+        call conduit_node_set_path_external_int32_ptr(cnode,"my_sub",data,5_index_kind)
         ! change the first element in the array
         ! so we can check the external semantics
         data(1) = 42
@@ -415,8 +416,8 @@ contains
         integer res
         integer i
         integer(4), pointer :: f_arr(:)
-        integer(C_SIZE_T) endianness
-        endianness = int(conduit_endianness_default_id,8)
+        integer(index_kind) endianness
+        endianness = int(conduit_endianness_default_id,index_kind)
         
         !----------------------------------------------------------------------
         call set_case_name("t_node_set_and_fetch_path_external_int32_ptr_detailed")
@@ -433,7 +434,8 @@ contains
         ! Node n; 
         cnode = conduit_node_create()
         ! n.set_external_int32_ptr("my_sub",data,5,0,4,4,Endianness::DEFAULT_ID);
-        call conduit_node_set_path_external_int32_ptr_detailed(cnode, "my_sub",data, 5_8, 0_8, 4_8, 4_8,endianness)
+        call conduit_node_set_path_external_int32_ptr_detailed(cnode, "my_sub",data, 5_index_kind, &
+            0_index_kind, 4_index_kind, 4_index_kind,endianness)
         ! change the first element in the array
         ! so we can check the external semantics
         data(1) = 42
@@ -513,7 +515,7 @@ contains
         ! Node n; 
         cnode = conduit_node_create()
         ! Node n.set_int64_ptr(data,5);
-        call conduit_node_set_int64_ptr(cnode,data,5_8)
+        call conduit_node_set_int64_ptr(cnode,data,5_index_kind)
         ! n.print_detailed();
         call conduit_node_print_detailed(cnode)
         ! index_t nele = n.dtype().number_of_elements();
@@ -546,7 +548,7 @@ contains
         ! Node n; 
         cnode = conduit_node_create()
         ! n.set_external_int64_ptr(data,5);
-        call conduit_node_set_external_int64_ptr(cnode,data,5_8)
+        call conduit_node_set_external_int64_ptr(cnode,data,5_index_kind)
         ! change the first element in the array
         ! so we can check the external semantics
         data(1) = 42_8
@@ -591,8 +593,8 @@ contains
         integer(8) res
         integer i
         integer(8), pointer :: f_arr(:)
-        integer(C_SIZE_T) endianness
-        endianness = int(conduit_endianness_default_id,8)
+        integer(index_kind) endianness
+        endianness = int(conduit_endianness_default_id,index_kind)
     
         !----------------------------------------------------------------------
         call set_case_name("t_node_set_external_int64_ptr_detailed")
@@ -609,7 +611,8 @@ contains
         ! Node n; 
         cnode = conduit_node_create()
         ! n.set_external_int64_ptr(data,5,0,8,8,Endianness::DEFAULT_ID);
-        call conduit_node_set_external_int64_ptr_detailed(cnode, data, 5_8, 0_8, 8_8, 8_8,endianness)
+        call conduit_node_set_external_int64_ptr_detailed(cnode, data, 5_index_kind, &
+            0_index_kind, 8_index_kind, 8_index_kind,endianness)
         ! change the first element in the array
         ! so we can check the external semantics
         data(1) = 42_8
@@ -692,7 +695,7 @@ contains
         ! Node n; 
         cnode = conduit_node_create()
         ! n.set_external_int64_ptr(data,5);
-        call conduit_node_set_int64_ptr(cnode,data,5_8)
+        call conduit_node_set_int64_ptr(cnode,data,5_index_kind)
         ! n.print_detailed();
         call conduit_node_print_detailed(cnode)
         ! index_t nele = n.dtype().number_of_elements();
@@ -802,7 +805,7 @@ contains
         ! Node n; 
         cnode = conduit_node_create()
         ! n.set_external_int64_ptr(data,5);
-        call conduit_node_set_path_int64_ptr(cnode,"my_sub",data,5_8)
+        call conduit_node_set_path_int64_ptr(cnode,"my_sub",data,5_index_kind)
         ! n.print_detailed();
         call conduit_node_print_detailed(cnode)
         ! int64 *res_ptr = n.as_int64_ptr()
@@ -847,7 +850,7 @@ contains
         ! Node n; 
         cnode = conduit_node_create()
         ! n.set_external_int64_ptr(data,5);
-        call conduit_node_set_path_external_int64_ptr(cnode,"my_sub",data,5_8)
+        call conduit_node_set_path_external_int64_ptr(cnode,"my_sub",data,5_index_kind)
         ! change the first element in the array
         ! so we can check the external semantics
         data(1) = 42_8
@@ -893,8 +896,8 @@ contains
         integer(8) res
         integer i
         integer(8), pointer :: f_arr(:)
-        integer(C_SIZE_T) endianness
-        endianness = int(conduit_endianness_default_id,8)
+        integer(index_kind) endianness
+        endianness = int(conduit_endianness_default_id,index_kind)
 
         !----------------------------------------------------------------------
         call set_case_name("t_node_set_and_fetch_path_external_int64_ptr_detailed")
@@ -911,7 +914,8 @@ contains
         ! Node n; 
         cnode = conduit_node_create()
         ! n.set_path_external_int64_ptr("my_sub",data,5,0,8,8,Endianness::DEFAULT_ID);
-        call conduit_node_set_path_external_int64_ptr_detailed(cnode, "my_sub", data, 5_8, 0_8, 8_8, 8_8,endianness)
+        call conduit_node_set_path_external_int64_ptr_detailed(cnode, "my_sub", data, 5_index_kind, &
+            0_index_kind, 8_index_kind, 8_index_kind,endianness)
         ! change the first element in the array
         ! so we can check the external semantics
         data(1) = 42_8

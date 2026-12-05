@@ -14,7 +14,7 @@ module f_conduit_node
 
   use iso_c_binding
   use fruit
-  use conduit
+  use conduit, index_kind => CONDUIT_INDEX_KIND
   implicit none
 
 !------------------------------------------------------------------------------
@@ -98,11 +98,11 @@ contains
         ! Node &na = n[0];
         ! // or
         ! Node &na = n.child(0);
-        na  = conduit_node_child(cnode,0_8)
+        na  = conduit_node_child(cnode,0_index_kind)
         ! Node &nb = n[1];
         ! // or
         ! Node &nb = n.child(1);
-        nb  = conduit_node_child(cnode,1_8)
+        nb  = conduit_node_child(cnode,1_index_kind)
 
         !int32 res_1 = n.as_int32();
         res_1 = conduit_node_as_int32(n1)
@@ -394,7 +394,7 @@ contains
         call conduit_node_set_path_float64(cnode,"a",62d+0)
         call assert_true( logical(conduit_node_has_path(cnode,"a") .eqv. .true.))
         ! remove child using idx (still using zero-based idx)
-        call conduit_node_remove_child(cnode, 0_8)
+        call conduit_node_remove_child(cnode, 0_index_kind)
         call assert_true( logical(conduit_node_has_path(cnode,"a") .eqv. .false.))
 
 

@@ -13,7 +13,7 @@ module f_conduit_node_obj
 !------------------------------------------------------------------------------
   use iso_c_binding
   use fruit
-  use conduit
+  use conduit, index_kind => CONDUIT_INDEX_KIND
   use conduit_obj
   implicit none
 
@@ -171,7 +171,7 @@ contains
         enddo
         ! create node and set data in the tree
         n = conduit_node_obj_create()
-        call n%set_path_int32_ptr("sub/path/test",data,5_8)
+        call n%set_path_int32_ptr("sub/path/test",data,5_index_kind)
 
         ! fetch pointer to the data from comparison 
         call n%fetch_path_as_int32_ptr("sub/path/test",f_arr)
@@ -204,7 +204,7 @@ contains
         enddo
         ! create node and set data in the tree
         n = conduit_node_obj_create()
-        call n%set_path_int64_ptr("sub/path/test",data,5_8)
+        call n%set_path_int64_ptr("sub/path/test",data,5_index_kind)
 
         ! fetch pointer to the data from comparison 
         call n%fetch_path_as_int64_ptr("sub/path/test",f_arr)
@@ -240,7 +240,7 @@ contains
         enddo
         ! create node and set data in the tree
         n = conduit_node_obj_create()
-        call n%set_path_float32_ptr("sub/path/test",data,5_8)
+        call n%set_path_float32_ptr("sub/path/test",data,5_index_kind)
 
         ! fetch pointer to the data from comparison 
         call n%fetch_path_as_float32_ptr("sub/path/test",f_arr)
@@ -273,7 +273,7 @@ contains
         enddo
         ! create node and set data in the tree
         n = conduit_node_obj_create()
-        call n%set_path_float64_ptr("sub/path/test",data,5_8)
+        call n%set_path_float64_ptr("sub/path/test",data,5_index_kind)
 
         ! fetch pointer to the data from comparison 
         call n%fetch_path_as_float64_ptr("sub/path/test",f_arr)
@@ -312,7 +312,7 @@ contains
         obj = conduit_node_obj_create()
         call obj%print_detailed()
         ! Node n.set_int32_ptr(data,5);
-        call obj%set_int32_ptr(data,5_8)
+        call obj%set_int32_ptr(data,5_index_kind)
         ! n.print_detailed();
         call obj%print_detailed()
         ! index_t nele = n.dtype().number_of_elements();
@@ -345,7 +345,7 @@ contains
         ! Node n;          
         obj = conduit_node_obj_create()
         ! n.set_external_int32_ptr(data,5);
-        call obj%set_external_int32_ptr(data,5_8)
+        call obj%set_external_int32_ptr(data,5_index_kind)
         call assert_true( logical(obj%is_data_external() .eqv. .true. ))
         ! change the first element in the array
         ! so we can check the external semantics
@@ -394,7 +394,7 @@ contains
         ! Node n; 
         obj = conduit_node_obj_create()
         ! n.set_external_int32_ptr(data,5);
-        call obj%set_int32_ptr(data,5_8)
+        call obj%set_int32_ptr(data,5_index_kind)
         ! n.print_detailed();
         call obj%print_detailed()
         ! index_t nele = n.dtype().number_of_elements();
@@ -550,11 +550,11 @@ contains
         ! Node &na = n[0];
         ! // or
         ! Node &na = n.child(0);
-        na  = obj%child(0_8)
+        na  = obj%child(0_index_kind)
         ! Node &nb = n[1];
         ! // or
         ! Node &nb = n.child(1);
-        nb  = obj%child(1_8)
+        nb  = obj%child(1_index_kind)
         
         call obj%print_detailed()
 
@@ -621,7 +621,7 @@ contains
         enddo
   
         n = conduit_node_obj_create()
-        call n%set_path_ptr("fields/density/values",den,4_8)
+        call n%set_path_ptr("fields/density/values",den,4_index_kind)
         call n%set_path("fields/density/units","g/cc")
     
         n_den = n%fetch("fields/density")
@@ -837,7 +837,7 @@ contains
         call n%set_path("a",62d+0)
         call assert_true( logical(n%has_path("a") .eqv. .true.))
         ! remove child using idx (still using zero-based idx)
-        call n%remove_child(0_8)
+        call n%remove_child(0_index_kind)
         call assert_true( logical(n%has_path("a") .eqv. .false.))
 
 
