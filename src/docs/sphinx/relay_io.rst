@@ -69,7 +69,8 @@ Python Save and Load
 Use keyword arguments when translating C++ Relay I/O calls to Python.
 The Python bindings take the Node as the first positional
 argument to both ``save`` and ``load``, whereas the C++ ``load`` takes the
-path first.
+path first. ``save_merged`` and ``load_merged`` accept the same ``node``
+and ``path`` keywords.
 
 .. code-block:: python
 
@@ -85,7 +86,9 @@ path first.
     assert recovered["temperature"] == 21.0
     leaf = recovered.fetch_existing("temperature")  # A Node for the leaf
 
-See `Differences between C++ and Python APIs <tutorial_python_basics.html#differences-between-c-and-python-apis>`_ for more on Python Node access.
+Indexing a leaf returns its value. Use ``fetch_existing()`` when you
+need the Node itself. See :ref:`python_node_access` for more on Python
+Node access.
 
 
 Save Merged 

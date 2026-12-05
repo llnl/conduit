@@ -182,6 +182,8 @@ Here is a Python pseudocode example that shows the most common use of ``Node.com
 
 
 
+.. _python_node_access:
+
 Differences between C++ and Python APIs
 ----------------------------------------
 
