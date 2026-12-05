@@ -1574,6 +1574,29 @@ Finally, the Blueprint index contains several nodes that provide the information
    * protocol/name: (string)
    * protocol/version: (string)
 
+**Partition Map Example**
+
+A mesh index can use a per-mesh ``state/partition_pattern`` and
+``state/partition_map`` to locate domains when their order on disk does not
+match their domain IDs. An excerpt for a mesh with five domains is:
+
+.. code-block:: yaml
+
+    blueprint_index:
+      spiral:
+        state:
+          number_of_domains: 5
+          partition_pattern: "output/file_{file:02d}.hdf5:/domain_{domain:03d}"
+          partition_map:
+            file: [0, 0, 1, 2, 2]
+            domain: [4, 0, 3, 2, 1]
+
+Each position pairs an output file number with a domain ID. Domain 3 is
+stored at ``/domain_003`` in ``output/file_01.hdf5``. Domains 1 and 2
+share ``output/file_02.hdf5`` but use separate groups. Paths are relative
+to the root file's directory. A complete root file also needs the usual
+mesh index and protocol metadata.
+
 **Example of a Basic Root File:**
 
   .. code:: yaml
