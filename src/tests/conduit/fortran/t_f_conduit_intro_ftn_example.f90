@@ -14,7 +14,7 @@ module f_conduit_intro_ftn_example
 
   use iso_c_binding
   use fruit
-  use conduit
+  use conduit, index_kind => CONDUIT_INDEX_KIND
   use conduit_obj
   implicit none
 
@@ -40,7 +40,7 @@ contains
             enddo
 
             n = conduit_node_obj_create()
-            call n%set_path_ptr("fields/density/values", den, 4_8)
+            call n%set_path_ptr("fields/density/values", den, 4_index_kind)
             call n%set_path("fields/density/units", "g/cc")
             
             n_den = n%fetch("fields/density")
