@@ -26,6 +26,12 @@ Conduit's source is hosted on GitHub:
 
 https://github.com/llnl/conduit
 
+Citation
+===========
+
+See the [citation guide](https://llnl-conduit.readthedocs.io/en/latest/citing.html)
+for the recommended reference and BibTeX entry.
+
 License
 ===========
 
