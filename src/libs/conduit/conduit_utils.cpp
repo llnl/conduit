@@ -1166,12 +1166,30 @@ json_sanitize(const std::string &json)
     {
         bool emit = true;
         // check for start & end of a string
-        if(json[i] == '\"' &&  ( i > 0 && ( json[i-1] != '\\' )))
+        if(in_string)
         {
-            if(in_string)
+            // inside a string a backslash escapes the next char, which
+            // can be a quote or another backslash. emit both as they are,
+            // so an escaped backslash right before the closing quote
+            // (ex: "C:\\") does not hide the end of the string.
+            if(json[i] == '\\')
+            {
+                res += json[i];
+                if(i < (json.size()-1))
+                {
+                    res += json[i+1];
+                    i++;
+                }
+                continue;
+            }
+            else if(json[i] == '\"')
+            {
                 in_string = false;
-            else
-                in_string = true;
+            }
+        }
+        else if(!in_comment && json[i] == '\"')
+        {
+            in_string = true;
         }
 
         // handle two cases were we want to sanitize:

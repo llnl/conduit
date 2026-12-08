@@ -952,8 +952,12 @@ Generator::Parser::JSON::parse_inline_leaf(const conduit_json::Value &jvalue,
     {
         if(node.dtype().id() == DataType::CHAR8_STR_ID)
         {
+            // the json parser already decoded the escape sequences
+            // (ex: \\ -> \), so use the string as is. unescaping it again
+            // would turn a literal backslash followed by n or t into a
+            // newline or tab.
             std::string sval(jvalue.GetString());
-            node.set(utils::unescape_special_chars(sval));
+            node.set(sval);
         }
         else
         {

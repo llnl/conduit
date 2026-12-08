@@ -652,6 +652,45 @@ TEST(conduit_json, json_schema_string_value_with_escapes)
 
 
 //-----------------------------------------------------------------------------
+TEST(conduit_json, json_string_value_with_backslashes)
+{
+    // strings with literal backslashes must survive a json round trip,
+    // including a backslash right before the closing quote and a
+    // backslash followed by chars that form escape sequences (n, t)
+    Node n;
+    n["dir"]   = "C:\\data\\";
+    n["path"]  = "C:\\temp\\new";
+    n["slash"] = "\\";
+    n["url"]   = "http://example.com/a//b";
+    n["quote"] = "say \"hi\" \\";
+    n["lst"].append() = "a\\";
+    n["lst"].append() = "b c";
+    n["val"]   = (int64) 42;
+
+    std::string protocols[] = {"json", "conduit_json"};
+    for(int i = 0; i < 2; i++)
+    {
+        const std::string &protocol = protocols[i];
+        std::string json = n.to_json(protocol);
+        CONDUIT_INFO(json);
+
+        Generator g(json,protocol);
+        Node n_parse;
+        g.walk(n_parse);
+        n_parse.print_detailed();
+
+        EXPECT_EQ(n_parse["dir"].as_string(),   "C:\\data\\");
+        EXPECT_EQ(n_parse["path"].as_string(),  "C:\\temp\\new");
+        EXPECT_EQ(n_parse["slash"].as_string(), "\\");
+        EXPECT_EQ(n_parse["url"].as_string(),   "http://example.com/a//b");
+        EXPECT_EQ(n_parse["quote"].as_string(), "say \"hi\" \\");
+        EXPECT_EQ(n_parse["lst"][0].as_string(), "a\\");
+        EXPECT_EQ(n_parse["lst"][1].as_string(), "b c");
+        EXPECT_EQ(n_parse["val"].to_int64(), 42);
+    }
+}
+
+//-----------------------------------------------------------------------------
 TEST(conduit_json, json_schema_preserve_floats)
 {
     Node n;
