@@ -14177,9 +14177,16 @@ Node::to_yaml_generic(std::ostream &os,
     os.precision(15);
     if(dtype().id() == DataType::OBJECT_ID)
     {
-        os << eoe;
-
         size_t nchildren = m_children.size();
+        if(nchildren == 0)
+        {
+            os << "{}";
+        }
+        else
+        {
+            os << eoe;
+        }
+
         for(size_t i=0; i <  nchildren;i++)
         {
             utils::indent(os,indent,depth,pad);
@@ -14205,8 +14212,16 @@ Node::to_yaml_generic(std::ostream &os,
     }
     else if(dtype().id() == DataType::LIST_ID)
     {
-        os << eoe;
         size_t nchildren = m_children.size();
+        if(nchildren == 0)
+        {
+            os << "[]";
+        }
+        else
+        {
+            os << eoe;
+        }
+
         for(size_t i=0; i < nchildren;i++)
         {
             utils::indent(os,indent,depth,pad);
