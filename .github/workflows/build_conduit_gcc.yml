@@ -28,6 +28,7 @@ jobs:
       COMPILER_CXX: ${{ matrix.env.cxx }}
       CMAKE_VERSION:  ${{ matrix.env.cmake_version }}
       BUILD_SHARED_LIBS: ${{ matrix.env.build_shared_libs }}
+      UCX_TLS: "self,sm,tcp"
     steps:
     - name: Install System Deps
       run: |
