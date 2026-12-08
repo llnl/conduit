@@ -6,6 +6,7 @@
 
 #include <string>
 #include <sstream>
+#include <limits>
 #include <conduit_yyjson.h>
 
 using namespace conduit_yyjson;
@@ -95,7 +96,9 @@ public:
     }
     bool IsInt64() const
     {
-        return yyjson_is_sint(value);
+        return yyjson_is_sint(value) ||
+               (yyjson_is_uint(value) &&
+                yyjson_get_uint(value) <= static_cast<uint64_t>(std::numeric_limits<int64_t>::max()));
     }
     bool IsUint() const
     {
@@ -103,7 +106,9 @@ public:
     }
     bool IsInt() const
     {
-        return yyjson_is_int(value);
+        return IsInt64() &&
+               GetInt64() >= std::numeric_limits<int>::min() &&
+               GetInt64() <= std::numeric_limits<int>::max();
     }
     bool IsDouble() const
     {
@@ -151,7 +156,7 @@ public:
     }
     double GetDouble() const
     {
-        return yyjson_get_real(value);
+        return yyjson_get_num(value);
     }
     bool GetBool() const
     {
