@@ -63,6 +63,34 @@ Save and Load
    :end-before:  END_EXAMPLE("relay_io_example_1_json")
 
 
+Python Save and Load
+++++++++++++++++++++
+
+Use keyword arguments when translating C++ Relay I/O calls to Python.
+The Python bindings take the Node as the first positional
+argument to both ``save`` and ``load``, whereas the C++ ``load`` takes the
+path first. ``save_merged`` and ``load_merged`` accept the same ``node``
+and ``path`` keywords.
+
+.. code-block:: python
+
+    from conduit import Node
+    from conduit.relay import io
+
+    data = Node()
+    data["temperature"] = 21.0
+    io.save(node=data, path="sample.json")
+
+    recovered = Node()
+    io.load(node=recovered, path="sample.json")
+    assert recovered["temperature"] == 21.0
+    leaf = recovered.fetch_existing("temperature")  # A Node for the leaf
+
+Indexing a leaf returns its value. Use ``fetch_existing()`` when you
+need the Node itself. See :ref:`python_node_access` for more on Python
+Node access.
+
+
 Save Merged 
 +++++++++++++
 
