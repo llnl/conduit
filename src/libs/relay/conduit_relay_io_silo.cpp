@@ -9290,15 +9290,12 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
                     }
 
                     const Node &dom = multi_dom.child(local_domain_id);
+
                     // figure out the proper mesh path the file
-                    std::string mesh_path;
-
                     const uint64 global_domain_id = dom["state/domain_id"].to_uint64();
-
-                    // multiple domains, we need to use a domain prefix
                     const std::string mesh_path = 
                         conduit_fmt::format("domain_{:06d}/{}", global_domain_id);
-                    // we cannot have overlink in the root_only case so no need to handle it
+                    // we cannot have overlink in the root_only case so no need to handle it here
 
                     silo_mesh_write(dbfile.getSiloObject(),
                                     dom,
