@@ -18179,7 +18179,12 @@ Node::serialize(uint8 *data,index_t curr_offset) const
         for(itr = m_children.begin(); itr < m_children.end(); ++itr)
         {
             (*itr)->serialize(&data[0],curr_offset);
-            curr_offset+=(*itr)->total_strided_bytes();
+            // each child is written in compact form (see the leaf case
+            // below), so advance by the compact size of the child.
+            // using the strided size here would leave gaps and write
+            // past the end of the total_bytes_compact() sized buffer
+            // when a child is not compact.
+            curr_offset+=(*itr)->total_bytes_compact();
         }
     }
     else
@@ -18190,7 +18195,7 @@ Node::serialize(uint8 *data,index_t curr_offset) const
                                 element_ptr(0),
                                 (size_t)total_bytes_compact());
         }
-        else // ser as is. This copies stride * num_ele bytes
+        else // strided data, gather the elements into compact form
         {
             // copy all elements
             compact_elements_to(&data[curr_offset]);
