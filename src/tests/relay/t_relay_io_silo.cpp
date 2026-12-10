@@ -1622,8 +1622,6 @@ TEST(conduit_relay_io_silo, mixed_var_special_case_errors)
 ///            "default"   ==> "root"
 ///            if overlink, this parameter is unused.
 ///
-///      mesh_name:  (used if present, default ==> "mesh")
-///
 ///      ovl_topo_name: (used if present, default ==> "")
 ///
 ///      nameschemes: "default", "yes", "no"
@@ -1632,23 +1630,35 @@ TEST(conduit_relay_io_silo, mixed_var_special_case_errors)
 ///      unified_types: "default", "yes", "no"
 ///            "default" ==> "yes"
 ///            prefer single mesh/var types versus writing an entire array
-///            of types. "yes" will prefer this if possible, "no" will
+///            of types. "yes" will prefer this if possible, "no" will 
 ///            always write the entire array.
 ///
-///      number_of_files:  {# of files}
-///            when "multi_file" or "overlink":
-///                 <= 0, use # of files == # of domains
-///                  > 0, # of files == number_of_files
+///      compression:  silo compression options string
+///            If present this string is passed to Silo's DBSetCompression
+///            method before write, and prior compression are restored after
+///            write. If present, this temporarily overrides
+///            the Silo compression option for this write and restores the
+///            previous value before returning.
 ///
 ///      verbose: "yes", "no"
 ///            "no" suppresses informational messages from the Silo mesh writer.
 ///            If present, this temporarily overrides the Silo verbose option
 ///            for this write and restores the previous value before returning.
 ///
-///      compression: silo compression options string
-///            If present, this temporarily overrides
-///            the Silo compression option for this write and restores the
-///            previous value before returning.
+///      number_of_files:  {# of files}
+///            when "multi_file" or "overlink":
+///                 <= 0, use # of files == # of domains
+///                  > 0, # of files == number_of_files
+///
+/// Note:
+///  In the non-overlink case...
+///   1) We have made the choice to output ALL topologies as multimeshes.
+///   2) If the topologies disagree on domains, we may run into trouble
+///   3) ovl_topo_name is ignored if provided.
+///  In the overlink case...
+///   1) We have made the choice to output only ONE topology as a multimesh.
+///   2) ovl_topo_name is the name of the topo we are outputting. If it is not
+///      provided, we choose the first topology in the blueprint.
 
 //-----------------------------------------------------------------------------
 TEST(conduit_relay_io_silo, round_trip_save_option_file_style)
@@ -1819,32 +1829,6 @@ TEST(conduit_relay_io_silo, round_trip_save_option_root_file_ext)
         EXPECT_EQ(load_mesh[0].number_of_children(), save_mesh.number_of_children());
         EXPECT_FALSE(load_mesh[0].diff(save_mesh, info, CONDUIT_EPSILON, true));
     }
-}
-
-//-----------------------------------------------------------------------------
-TEST(conduit_relay_io_silo, round_trip_save_option_mesh_name)
-{
-    Node opts;
-    opts["mesh_name"] = "mymesh";
-
-    const std::string basename = "silo_save_option_mesh_name_basic";
-    const std::string filename = basename + ".root";
-
-    Node save_mesh, load_mesh, info;
-    blueprint::mesh::examples::basic("rectilinear", 3, 4, 0, save_mesh);
-    EXPECT_EQ(filename, io::blueprint::generate_root_filename(save_mesh, basename, "silo", opts));
-    remove_path_if_exists(filename);
-    io::silo::save_mesh(save_mesh, basename, opts);
-    io::silo::load_mesh(filename, load_mesh);
-    EXPECT_TRUE(blueprint::mesh::verify(load_mesh, info));
-
-    silo_name_changer("mymesh", save_mesh);
-
-    // the loaded mesh will be in the multidomain format
-    // but the saved mesh is in the single domain format
-    EXPECT_EQ(load_mesh.number_of_children(), 1);
-    EXPECT_EQ(load_mesh[0].number_of_children(), save_mesh.number_of_children());
-    EXPECT_FALSE(load_mesh[0].diff(save_mesh, info, CONDUIT_EPSILON, true));
 }
 
 //-----------------------------------------------------------------------------
