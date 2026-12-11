@@ -4344,17 +4344,17 @@ honor_material_dependent_fields(const int domain_start,
 
     // we create a structure like this:
     //
-    // mesh_area: "yes"
-    // mesh_background: "no"
-    // mesh_circle_a: "no"
-    // mesh_circle_b: "no"
-    // mesh_circle_c: "no"
-    // mesh_importance: "yes"
-    // mesh_mat_check: "yes"
-    // mesh_overlap: "no"
-    // mesh_radius_a: "no"
-    // mesh_radius_b: "no"
-    // mesh_radius_c: "no"
+    // area: "yes"
+    // background: "no"
+    // circle_a: "no"
+    // circle_b: "no"
+    // circle_c: "no"
+    // importance: "yes"
+    // mat_check: "yes"
+    // overlap: "no"
+    // radius_a: "no"
+    // radius_b: "no"
+    // radius_c: "no"
 
     int error = 0;
     std::ostringstream error_oss;
@@ -4451,21 +4451,21 @@ honor_material_dependent_fields(const int domain_start,
     // after the communication, we have a structure like this:
     // 
     // - 
-    //   mesh_area: "yes"
-    //   mesh_background: "no"
-    //   mesh_circle_a: "no"
-    //   mesh_circle_b: "no"
-    //   mesh_circle_c: "no"
-    //   mesh_importance: "yes"
-    //   mesh_mat_check: "yes"
-    //   mesh_overlap: "no"
-    //   mesh_radius_a: "no"
-    //   mesh_radius_b: "no"
-    //   mesh_radius_c: "no"
+    //   area: "yes"
+    //   background: "no"
+    //   circle_a: "no"
+    //   circle_b: "no"
+    //   circle_c: "no"
+    //   importance: "yes"
+    //   mat_check: "yes"
+    //   overlap: "no"
+    //   radius_a: "no"
+    //   radius_b: "no"
+    //   radius_c: "no"
     // -
-    //   mesh_area: "yes"
-    //   mesh_background: "no"
-    //   mesh_circle_a: "no"
+    //   area: "yes"
+    //   background: "no"
+    //   circle_a: "no"
     //   ...
 
     // now we must unify the sources of truth across ranks
@@ -4501,17 +4501,17 @@ honor_material_dependent_fields(const int domain_start,
 
     // finally, we are back to a structure like this, but unified over all ranks:
     //
-    // mesh_area: "yes"
-    // mesh_background: "no"
-    // mesh_circle_a: "no"
-    // mesh_circle_b: "no"
-    // mesh_circle_c: "no"
-    // mesh_importance: "yes"
-    // mesh_mat_check: "yes"
-    // mesh_overlap: "no"
-    // mesh_radius_a: "no"
-    // mesh_radius_b: "no"
-    // mesh_radius_c: "no"
+    // area: "yes"
+    // background: "no"
+    // circle_a: "no"
+    // circle_b: "no"
+    // circle_c: "no"
+    // importance: "yes"
+    // mat_check: "yes"
+    // overlap: "no"
+    // radius_a: "no"
+    // radius_b: "no"
+    // radius_c: "no"
     //
     // stored in `fields_material_status`
 
