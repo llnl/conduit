@@ -1510,6 +1510,7 @@ generate_silo_mb_data(const Node &n_mesh_state,
                       const int num_files,
                       const int global_num_domains,
                       const bool root_only,
+                      const bool write_overlink,
                       const Node &dom_flags,
                       const bool do_nameschemes,
                       std::vector<std::string> &name_strings,
@@ -1588,10 +1589,19 @@ generate_silo_mb_data(const Node &n_mesh_state,
                 // num domains == num files case
                 else if (global_num_domains == num_files)
                 {
-                    generated_silo_name = conduit_fmt::format(conduit_fmt::runtime(silo_path),
-                                                              domain_index,
-                                                              domain_index,
-                                                              silo_name);
+                    if (write_overlink)
+                    {
+                        generated_silo_name = conduit_fmt::format(conduit_fmt::runtime(silo_path),
+                                                                  domain_index,
+                                                                  silo_name);
+                    }
+                    else
+                    {
+                        generated_silo_name = conduit_fmt::format(conduit_fmt::runtime(silo_path),
+                                                                  domain_index,
+                                                                  domain_index,
+                                                                  silo_name);
+                    }
                 }
                 // m to n case
                 else
@@ -7660,15 +7670,15 @@ void write_multimesh(DBfile *dbfile,
                      const std::string &topo_name,
                      const Node &root,
                      const int global_num_domains,
-                     const bool overlink,
+                     const bool write_overlink,
                      const bool prefer_unified_types,
                      const bool do_nameschemes)
 {
-    const std::string multimesh_name = overlink ? "MMESH" : topo_name;
+    const std::string multimesh_name = write_overlink ? "MMESH" : topo_name;
 
     const int num_files = root["number_of_files"].as_int();
     const bool root_only = root["file_style"].as_string() == "root_only";
-    const std::string silo_meshname = overlink ? "MESH": topo_name;
+    const std::string silo_meshname = write_overlink ? "MESH": topo_name;
     const std::string &global_file_namescheme = root["global_file_namescheme"].as_string();
     const std::string &global_block_namescheme = root["global_block_namescheme"].as_string();
     std::vector<std::string> domain_name_strings;
@@ -7680,6 +7690,7 @@ void write_multimesh(DBfile *dbfile,
                                   num_files,
                                   global_num_domains,
                                   root_only,
+                                  write_overlink,
                                   root["type_domain_info"]["meshes"][topo_name + "_status"],
                                   do_nameschemes,
                                   domain_name_strings,
@@ -7904,6 +7915,7 @@ write_multivars(DBfile *dbfile,
                                                   num_files,
                                                   global_num_domains,
                                                   root_only,
+                                                  write_overlink,
                                                   root["type_domain_info"]["vars"][var_name + "_status"],
                                                   do_nameschemes,
                                                   var_name_strings,
@@ -8056,6 +8068,7 @@ write_multimats(DBfile *dbfile,
                                               num_files,
                                               global_num_domains,
                                               root_only,
+                                              write_overlink,
                                               root["type_domain_info"]["matsets"][matset_name + "_status"],
                                               do_nameschemes,
                                               matset_name_strings,
@@ -8223,6 +8236,7 @@ write_multimatspecs(DBfile *dbfile,
                                               num_files,
                                               global_num_domains,
                                               root_only,
+                                              write_overlink,
                                               root["type_domain_info"]["specsets"][specset_name + "_status"],
                                               do_nameschemes,
                                               specset_name_strings,
@@ -9294,7 +9308,7 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
                     // figure out the proper mesh path the file
                     const uint64 global_domain_id = dom["state/domain_id"].to_uint64();
                     const std::string mesh_path = 
-                        conduit_fmt::format("domain_{:06d}/{}", global_domain_id);
+                        conduit_fmt::format("domain_{:06d}", global_domain_id);
                     // we cannot have overlink in the root_only case so no need to handle it here
 
                     silo_mesh_write(dbfile.getSiloObject(),

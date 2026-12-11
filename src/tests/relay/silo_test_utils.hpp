@@ -121,8 +121,7 @@ silo_uniform_to_rect_conversion(const std::string &coordset_name,
 // and some information is lost. We manually make changes so
 // that the diff will pass.
 void
-silo_name_changer(const std::string &mmesh_name,
-                  Node &save_mesh)
+silo_name_changer(Node &save_mesh)
 {
     std::map<std::string, std::string> old_to_new_names;
 
@@ -143,26 +142,20 @@ silo_name_changer(const std::string &mmesh_name,
         {
             Node &n_topo = topo_itr.next();
             const std::string topo_name = topo_itr.name();
-            const std::string new_topo_name = mmesh_name + "_" + topo_name;
-
-            old_to_new_names[topo_name] = new_topo_name;
 
             const std::string coordset_name = n_topo["coordset"].as_string();
-            const std::string new_coordset_name = mmesh_name + "_" + topo_name;
+            const std::string new_coordset_name = topo_name;
 
             // change the coordset this topo refers to
             save_mesh["topologies"][topo_name]["coordset"].reset();
             save_mesh["topologies"][topo_name]["coordset"] = new_coordset_name;
-
-            // change the name of the topo
-            save_mesh["topologies"].rename_child(topo_name, new_topo_name);
 
             // change the name of the coordset
             if (save_mesh.has_path("coordsets/" + coordset_name))
             {
                 // add default labels if they don't exist already
                 if (! save_mesh["coordsets"][coordset_name].has_child("labels") &&
-                    save_mesh["topologies"][new_topo_name]["type"].as_string() != "points")
+                    save_mesh["topologies"][topo_name]["type"].as_string() != "points")
                 {
                     const int ndims = save_mesh["coordsets"][coordset_name]["values"].number_of_children();
 
@@ -191,37 +184,12 @@ silo_name_changer(const std::string &mmesh_name,
         while (matset_itr.has_next())
         {
             Node &n_matset = matset_itr.next();
-            const std::string matset_name = matset_itr.name();
-
-            const std::string old_topo_name = n_matset["topology"].as_string();
-
             if (! n_matset.has_child("material_map"))
             {
                 Node material_map;
                 conduit::blueprint::mesh::matset::create_or_reuse_material_map(n_matset, material_map);
                 n_matset["material_map"].set(material_map);
             }
-
-            if (old_to_new_names.find(old_topo_name) == old_to_new_names.end())
-            {
-                continue;
-                // If this is the case, we probably need to delete this matset.
-                // But our job in this function is just to rename things, so we
-                // will just skip.
-            }
-            const std::string new_topo_name = old_to_new_names[old_topo_name];
-
-            // use new topo name
-            n_matset["topology"].reset();
-            n_matset["topology"] = new_topo_name;
-
-            // come up with new matset name
-            const std::string new_matset_name = mmesh_name + "_" + matset_name;
-
-            old_to_new_names[matset_name] = new_matset_name;
-
-            // rename the matset
-            save_mesh["matsets"].rename_child(matset_name, new_matset_name);
         }
     }
 
@@ -231,25 +199,14 @@ silo_name_changer(const std::string &mmesh_name,
         while (specset_itr.has_next())
         {
             Node &n_specset = specset_itr.next();
-            const std::string specset_name = specset_itr.name();
-
-            const std::string old_matset_name = n_specset["matset"].as_string();
-
-            if (old_to_new_names.find(old_matset_name) == old_to_new_names.end())
-            {
-                continue;
-                // If this is the case, we probably need to delete this specset.
-                // But our job in this function is just to rename things, so we
-                // will just skip.
-            }
+            const std::string matset_name = n_specset["matset"].as_string();
 
             // TODO I assume the specset is multi_buffer full
             // we have no way to check for now
             // and multi_buffer full is the only allowed specset variety
             // later, we will need to add functionality here
 
-            const std::string &new_matset_name = old_to_new_names[old_matset_name];
-            const Node &n_matset = save_mesh["matsets"][new_matset_name];
+            const Node &n_matset = save_mesh["matsets"][matset_name];
             const int num_zones = blueprint::mesh::matset::count_elements_from_matset(n_matset);
             Node &matset_values = n_specset["matset_values"];
 
@@ -279,18 +236,6 @@ silo_name_changer(const std::string &mmesh_name,
                     }
                 }
             }
-
-            // use new matset name
-            n_specset["matset"].reset();
-            n_specset["matset"] = new_matset_name;
-
-            // come up with new specset name
-            const std::string new_specset_name = mmesh_name + "_" + specset_name;
-
-            old_to_new_names[specset_name] = new_specset_name;
-
-            // rename the specset
-            save_mesh["specsets"].rename_child(specset_name, new_specset_name);
         }
     }
 
@@ -300,36 +245,6 @@ silo_name_changer(const std::string &mmesh_name,
         while (field_itr.has_next())
         {
             Node &n_field = field_itr.next();
-            const std::string field_name = field_itr.name();
-
-            const std::string old_topo_name = n_field["topology"].as_string();
-            if (old_to_new_names.find(old_topo_name) == old_to_new_names.end())
-            {
-                continue;
-                // If this is the case, we probably need to delete this field.
-                // But our job in this function is just to rename things, so we
-                // will just skip.
-            }
-            const std::string new_topo_name = old_to_new_names[old_topo_name];
-            // use new topo name
-            n_field["topology"].reset();
-            n_field["topology"] = new_topo_name;
-
-            if (n_field.has_child("matset"))
-            {
-                const std::string old_matset_name = n_field["matset"].as_string();
-                if (old_to_new_names.find(old_matset_name) == old_to_new_names.end())
-                {
-                    continue;
-                    // If this is the case, we probably need to delete this field.
-                    // But our job in this function is just to rename things, so we
-                    // will just skip.
-                }
-                const std::string new_matset_name = old_to_new_names[old_matset_name];
-                // use new matset name
-                n_field["matset"].reset();
-                n_field["matset"] = new_matset_name;
-            }
 
             // remove vol dep
             if (n_field.has_child("volume_dependent"))
@@ -356,12 +271,6 @@ silo_name_changer(const std::string &mmesh_name,
                     }
                 }
             }
-
-            // come up with new field name
-            std::string new_field_name = mmesh_name + "_" + field_name;
-
-            // rename the field
-            save_mesh["fields"].rename_child(field_name, new_field_name);
         }
     }
 }

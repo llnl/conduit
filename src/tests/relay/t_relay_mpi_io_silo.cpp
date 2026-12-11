@@ -74,7 +74,7 @@ TEST(conduit_relay_mpi_io_silo, round_trip_braid)
     silo_uniform_to_rect_conversion("coords", "mesh", save_mesh);
 
     // make changes to save mesh so the diff will pass
-    silo_name_changer("mesh", save_mesh);
+    silo_name_changer(save_mesh);
 
     // the loaded mesh will be in the multidomain format
     // but the saved mesh is in the single domain format
@@ -120,7 +120,7 @@ TEST(conduit_relay_mpi_io_silo, mpi_mesh_examples_braid)
     silo_uniform_to_rect_conversion("coords", "mesh", save_mesh);
 
     // make changes to save mesh so the diff will pass
-    silo_name_changer("mesh", save_mesh);
+    silo_name_changer(save_mesh);
 
     // diff == false, no diff == diff clean
     EXPECT_FALSE(save_mesh.diff(load_mesh.child(0), info, CONDUIT_EPSILON, true));
@@ -301,7 +301,7 @@ TEST(conduit_relay_mpi_io_silo, mpi_mesh_examples_spiral_1dom)
         n_matset["sizes"].set_external(load_mesh[child]["matsets"]["mesh_matset"]["sizes"]);
         n_matset["offsets"].set_external(load_mesh[child]["matsets"]["mesh_matset"]["offsets"]);
     
-        silo_name_changer("mesh", save_mesh[child]);
+        silo_name_changer(save_mesh[child]);
     }
 
     // globally, expect 1 domain
@@ -496,7 +496,7 @@ TEST(conduit_relay_mpi_io_silo, spiral_multi_file)
             n_matset["sizes"].set_external(load_mesh[child]["matsets"]["mesh_matset"]["sizes"]);
             n_matset["offsets"].set_external(load_mesh[child]["matsets"]["mesh_matset"]["offsets"]);
 
-            silo_name_changer("mesh", diff_mesh[child]);
+            silo_name_changer(diff_mesh[child]);
         }
 
         // rank 0 will have 4, rank 1 will have 3
@@ -620,7 +620,7 @@ TEST(conduit_relay_mpi_io_silo, spiral_root_only)
         n_matset["sizes"].set_external(n_read[child]["matsets"]["mesh_matset"]["sizes"]);
         n_matset["offsets"].set_external(n_read[child]["matsets"]["mesh_matset"]["offsets"]);
     
-        silo_name_changer("mesh", save_mesh[child]);
+        silo_name_changer(save_mesh[child]);
     }
 
     std::cout << "par_rank " << par_rank << "  read # of children " << n_read.number_of_children();
@@ -961,7 +961,7 @@ TEST(conduit_relay_mpi_io_silo, missing_domain_var)
     // make changes to save mesh so the diff will pass
     for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
     {
-        silo_name_changer("mesh", save_mesh[child]);
+        silo_name_changer(save_mesh[child]);
 
         if (save_mesh[child]["state"]["domain_id"].as_int() == 2)
         {
@@ -1093,7 +1093,7 @@ TEST(conduit_relay_mpi_io_silo, missing_domain_matset)
             save_mesh[child].remove_child("matsets");
         }
 
-        silo_name_changer("mesh", save_mesh[child]);
+        silo_name_changer(save_mesh[child]);
     }
 
     // rank 0 will have 4, rank 1 will have 3
@@ -1224,7 +1224,7 @@ TEST(conduit_relay_mpi_io_silo, missing_domain_mesh_trivial)
     
     for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
     {
-        silo_name_changer("mesh", save_mesh[child]);
+        silo_name_changer(save_mesh[child]);
     }
 
     // rank 0 will have 3, rank 1 will have 3
@@ -1359,7 +1359,7 @@ TEST(conduit_relay_mpi_io_silo, missing_domain_mesh)
     
     for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
     {
-        silo_name_changer("mesh", save_mesh[child]);
+        silo_name_changer(save_mesh[child]);
     }
 
     // we must merge the two meshes in load mesh
@@ -1504,7 +1504,7 @@ TEST(conduit_relay_mpi_io_silo, overlink_specset_rules)
         float64_array spec3 = save_mesh[0]["specsets"]["specset"]["matset_values"]["mat2"]["spec3"].value();
         spec3[0] = 1.0; spec3[1] = 0.0; spec3[2] = 1.0; spec3[3] = 0.0;
     }
-    silo_name_changer("mesh", save_mesh[0]);
+    silo_name_changer(save_mesh[0]);
 
     std::cout << "par_rank " << par_rank << "  read # of children " << load_mesh.number_of_children();
 
@@ -1627,7 +1627,7 @@ TEST(conduit_relay_mpi_io_silo, overlink_specset_rules2)
     }
     for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
     {
-        silo_name_changer("mesh", save_mesh[child]);
+        silo_name_changer(save_mesh[child]);
     }
 
     std::cout << "par_rank " << par_rank << "  read # of children " << load_mesh.number_of_children();
@@ -1738,7 +1738,7 @@ TEST(conduit_relay_mpi_io_silo, overlink_specset_rules3)
 
     for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
     {
-        silo_name_changer("mesh", save_mesh[child]);
+        silo_name_changer(save_mesh[child]);
     }
 
     std::cout << "par_rank " << par_rank << "  read # of children " << load_mesh.number_of_children();
@@ -1948,7 +1948,7 @@ TEST(conduit_relay_mpi_io_silo, mixed_var_special_case)
                 // }
             }
 
-            silo_name_changer("mesh", part_mesh[child]);
+            silo_name_changer(part_mesh[child]);
         }
         // rank 0 has original domains 0 and 2 and
         // rank 1 has original domains 1 and 3.

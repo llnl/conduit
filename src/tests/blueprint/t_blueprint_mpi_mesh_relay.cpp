@@ -1406,7 +1406,7 @@ TEST(conduit_blueprint_mesh_relay, spiral_multi_file_yaml_json_hdf5_silo)
             // use a test helper on the input to make things comparable
             for(int dom_idx =0; dom_idx <n_local_domains; dom_idx++)
             {
-                silo_name_changer("mesh", data.child(dom_idx));
+                silo_name_changer(data.child(dom_idx));
             }
         }
         #endif
