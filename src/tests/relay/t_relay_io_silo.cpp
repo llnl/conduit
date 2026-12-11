@@ -2065,14 +2065,14 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_root_only)
             if (nameschemes[i] == "yes")
             {
                 EXPECT_EQ(meshnames, nullptr);
-                EXPECT_EQ(std::string(block_ns), "|domain_%06d/mesh/topo|n");
+                EXPECT_EQ(std::string(block_ns), "|domain_%06d/topo|n");
             }
             else
             {
                 for (int domid = 0; domid < ndomains; domid ++)
                 {
                     const std::string meshname =
-                        conduit_fmt::format("domain_{:06d}/mesh/topo", domid);
+                        conduit_fmt::format("domain_{:06d}/topo", domid);
                     EXPECT_EQ(meshnames[domid], meshname);
                 }
                 EXPECT_EQ(block_ns, nullptr);
@@ -2102,7 +2102,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_root_only)
             if (nameschemes[i] == "yes")
             {
                 EXPECT_EQ(varnames, nullptr);
-                EXPECT_EQ(std::string(block_ns), "|domain_%06d/mesh/dist|n");
+                EXPECT_EQ(std::string(block_ns), "|domain_%06d/dist|n");
                 EXPECT_EQ(empty_cnt, 2);
                 EXPECT_EQ(empty_list[0], 2);
                 EXPECT_EQ(empty_list[1], 3);
@@ -2118,7 +2118,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_root_only)
                     else
                     {
                         const std::string varname =
-                            conduit_fmt::format("domain_{:06d}/mesh/dist", domid);
+                            conduit_fmt::format("domain_{:06d}/dist", domid);
                         EXPECT_EQ(varnames[domid], varname);
                     }
                 }
@@ -2149,7 +2149,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_root_only)
             if (nameschemes[i] == "yes")
             {
                 EXPECT_EQ(matnames, nullptr);
-                EXPECT_EQ(std::string(block_ns), "|domain_%06d/mesh/matset|n");
+                EXPECT_EQ(std::string(block_ns), "|domain_%06d/matset|n");
                 EXPECT_EQ(empty_cnt, 1);
                 EXPECT_EQ(empty_list[0], 2);
             }
@@ -2164,7 +2164,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_root_only)
                     else
                     {
                         const std::string matname =
-                            conduit_fmt::format("domain_{:06d}/mesh/matset", domid);
+                            conduit_fmt::format("domain_{:06d}/matset", domid);
                         EXPECT_EQ(matnames[domid], matname);
                     }
                 }
@@ -2189,322 +2189,322 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_root_only)
     }
 }
 
-// //-----------------------------------------------------------------------------
-// // also tests overlink nameschemes case
-// TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_n_files_n_domains)
-// {
-//     const std::vector<std::string> nameschemes = {"default", "yes", "no"};
-//     const std::vector<std::string> file_styles = {"default", "overlink"};
-//     for (int i = 0; i < nameschemes.size(); i ++)
-//     {
-//         for (int j = 0; j < file_styles.size(); j ++)
-//         {
-//             const std::string basename = std::string(file_styles[j] == "overlink" ? "overlink" : "silo") +
-//                                          "_save_option_nameschemes_n_files_n_domains_" +
-//                                          nameschemes[i] + "_spiral";
-//             const std::string filename = (file_styles[j] == "overlink" ?
-//                                           basename + conduit::utils::file_path_separator() + "OvlTop.silo" :
-//                                           basename + ".cycle_000000.root");
-//             const int ndomains = 5;
+//-----------------------------------------------------------------------------
+// also tests overlink nameschemes case
+TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_n_files_n_domains)
+{
+    const std::vector<std::string> nameschemes = {"default", "yes", "no"};
+    const std::vector<std::string> file_styles = {"default", "overlink"};
+    for (int i = 0; i < nameschemes.size(); i ++)
+    {
+        for (int j = 0; j < file_styles.size(); j ++)
+        {
+            const std::string basename = std::string(file_styles[j] == "overlink" ? "overlink" : "silo") +
+                                         "_save_option_nameschemes_n_files_n_domains_" +
+                                         nameschemes[i] + "_spiral";
+            const std::string filename = (file_styles[j] == "overlink" ?
+                                          basename + conduit::utils::file_path_separator() + "OvlTop.silo" :
+                                          basename + ".cycle_000000.root");
+            const int ndomains = 5;
 
-//             Node write_opts;
-//             write_opts["nameschemes"] = nameschemes[i];
-//             write_opts["file_style"] = file_styles[j];
+            Node write_opts;
+            write_opts["nameschemes"] = nameschemes[i];
+            write_opts["file_style"] = file_styles[j];
 
-//             Node save_mesh, load_mesh, info;
-//             blueprint::mesh::examples::spiral(ndomains, save_mesh);
-//             add_matset_to_spiral(save_mesh, ndomains);
+            Node save_mesh, load_mesh, info;
+            blueprint::mesh::examples::spiral(ndomains, save_mesh);
+            add_matset_to_spiral(save_mesh, ndomains);
 
-//             // remove fields from domain 2 and 3 to trigger empty logic
-//             save_mesh[2].remove_child("fields");
-//             save_mesh[3].remove_child("fields");
+            // remove fields from domain 2 and 3 to trigger empty logic
+            save_mesh[2].remove_child("fields");
+            save_mesh[3].remove_child("fields");
 
-//             // we can't do this for the overlink case b/c overlink requires
-//             // a matset on every rank
-//             if (file_styles[j] == "default")
-//             {
-//                 // remove matsets from domain 2 to trigger empty logic
-//                 save_mesh[2].remove_child("matsets");
-//             }
+            // we can't do this for the overlink case b/c overlink requires
+            // a matset on every rank
+            if (file_styles[j] == "default")
+            {
+                // remove matsets from domain 2 to trigger empty logic
+                save_mesh[2].remove_child("matsets");
+            }
 
-//             EXPECT_EQ(filename, io::blueprint::generate_root_filename(save_mesh, basename, "silo", write_opts));
+            EXPECT_EQ(filename, io::blueprint::generate_root_filename(save_mesh, basename, "silo", write_opts));
 
-//             remove_path_if_exists(filename);
-//             io::silo::save_mesh(save_mesh, basename, write_opts);
-//             io::silo::load_mesh(filename, load_mesh);
-//             EXPECT_TRUE(blueprint::mesh::verify(load_mesh, info));
+            remove_path_if_exists(filename);
+            io::silo::save_mesh(save_mesh, basename, write_opts);
+            io::silo::load_mesh(filename, load_mesh);
+            EXPECT_TRUE(blueprint::mesh::verify(load_mesh, info));
 
-//             EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
+            EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
 
-//             // make changes to save mesh so the diff will pass
-//             for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
-//             {
-//                 if (save_mesh[child].has_path("matsets/matset"))
-//                 {
-//                     // get the matset for this domain
-//                     Node &n_matset = save_mesh[child]["matsets"]["matset"];
+            // make changes to save mesh so the diff will pass
+            for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
+            {
+                if (save_mesh[child].has_path("matsets/matset"))
+                {
+                    // get the matset for this domain
+                    Node &n_matset = save_mesh[child]["matsets"]["matset"];
 
-//                     // clean up volume fractions
-//                     Node vf_arr;
-//                     n_matset["volume_fractions"].to_float64_array(vf_arr);
-//                     n_matset["volume_fractions"].reset();
-//                     n_matset["volume_fractions"].set(vf_arr);
+                    // clean up volume fractions
+                    Node vf_arr;
+                    n_matset["volume_fractions"].to_float64_array(vf_arr);
+                    n_matset["volume_fractions"].reset();
+                    n_matset["volume_fractions"].set(vf_arr);
 
-//                     const std::string matset_name = (file_styles[j] == "overlink" ?
-//                                                      "MMATERIAL" :
-//                                                      "matset");
+                    const std::string matset_name = (file_styles[j] == "overlink" ?
+                                                     "MMATERIAL" :
+                                                     "matset");
 
-//                     // cheat a little bit - we don't have these to start
-//                     n_matset["sizes"].set_external(load_mesh[child]["matsets"][matset_name]["sizes"]);
-//                     n_matset["offsets"].set_external(load_mesh[child]["matsets"][matset_name]["offsets"]);
-//                 }
+                    // cheat a little bit - we don't have these to start
+                    n_matset["sizes"].set_external(load_mesh[child]["matsets"][matset_name]["sizes"]);
+                    n_matset["offsets"].set_external(load_mesh[child]["matsets"][matset_name]["offsets"]);
+                }
 
-//                 if (file_styles[j] == "overlink")
-//                 {
-//                     overlink_name_changer(save_mesh[child]);
-//                 }
-//                 else
-//                 {
-//                     silo_name_changer(save_mesh[child]);
-//                 }
-//             }
+                if (file_styles[j] == "overlink")
+                {
+                    overlink_name_changer(save_mesh[child]);
+                }
+                else
+                {
+                    silo_name_changer(save_mesh[child]);
+                }
+            }
 
-//             NodeConstIterator l_itr = load_mesh.children();
-//             NodeConstIterator s_itr = save_mesh.children();
-//             while (l_itr.has_next())
-//             {
-//                 const Node &l_curr = l_itr.next();
-//                 const Node &s_curr = s_itr.next();
+            NodeConstIterator l_itr = load_mesh.children();
+            NodeConstIterator s_itr = save_mesh.children();
+            while (l_itr.has_next())
+            {
+                const Node &l_curr = l_itr.next();
+                const Node &s_curr = s_itr.next();
 
-//                 EXPECT_FALSE(l_curr.diff(s_curr, info, CONDUIT_EPSILON, true));
-//             }
+                EXPECT_FALSE(l_curr.diff(s_curr, info, CONDUIT_EPSILON, true));
+            }
 
-//             std::set<int> empty_var_domains;
-//             empty_var_domains.insert(2);
-//             empty_var_domains.insert(3);
+            std::set<int> empty_var_domains;
+            empty_var_domains.insert(2);
+            empty_var_domains.insert(3);
 
-//             std::set<int> empty_matset_domains;
-//             empty_matset_domains.insert(2);
+            std::set<int> empty_matset_domains;
+            empty_matset_domains.insert(2);
 
-//             // open silo files and do some checks
+            // open silo files and do some checks
 
-//             DBfile *rootfile = DBOpen(filename.c_str(), DB_UNKNOWN, DB_READ);
+            DBfile *rootfile = DBOpen(filename.c_str(), DB_UNKNOWN, DB_READ);
 
-//             const std::string file_namescheme = (file_styles[j] == "overlink" ?
-//                                                  "|" + basename + conduit::utils::file_path_separator() +"domain%d.silo|n" :
-//                                                  "|" + basename + ".cycle_000000" + conduit::utils::file_path_separator() + "domain_%06d.silo|n");
+            const std::string file_namescheme = (file_styles[j] == "overlink" ?
+                                                 "|" + basename + conduit::utils::file_path_separator() +"domain%d.silo|n" :
+                                                 "|" + basename + ".cycle_000000" + conduit::utils::file_path_separator() + "domain_%06d.silo|n");
 
-//             // check multimesh
-//             {
-//                 const std::string topo_name = (file_styles[j] == "overlink" ? "MMESH" : "mesh_topo");
-//                 EXPECT_TRUE(DBInqVarExists(rootfile, topo_name.c_str()));
-//                 EXPECT_TRUE(DBInqVarType(rootfile, topo_name.c_str()) == DB_MULTIMESH);
+            // check multimesh
+            {
+                const std::string topo_name = (file_styles[j] == "overlink" ? "MMESH" : "topo");
+                EXPECT_TRUE(DBInqVarExists(rootfile, topo_name.c_str()));
+                EXPECT_TRUE(DBInqVarType(rootfile, topo_name.c_str()) == DB_MULTIMESH);
 
-//                 DBmultimesh *mmesh_ptr = DBGetMultimesh(rootfile, topo_name.c_str());
+                DBmultimesh *mmesh_ptr = DBGetMultimesh(rootfile, topo_name.c_str());
 
-//                 // fetch pointers to elements inside the mesh
-//                 char **meshnames  = mmesh_ptr->meshnames;
-//                 char  *file_ns    = mmesh_ptr->file_ns;
-//                 char  *block_ns   = mmesh_ptr->block_ns;
-//                 int   *empty_list = mmesh_ptr->empty_list;
-//                 int    empty_cnt  = mmesh_ptr->empty_cnt;
+                // fetch pointers to elements inside the mesh
+                char **meshnames  = mmesh_ptr->meshnames;
+                char  *file_ns    = mmesh_ptr->file_ns;
+                char  *block_ns   = mmesh_ptr->block_ns;
+                int   *empty_list = mmesh_ptr->empty_list;
+                int    empty_cnt  = mmesh_ptr->empty_cnt;
 
-//                 if (nameschemes[i] == "yes")
-//                 {
-//                     EXPECT_EQ(meshnames, nullptr);
-//                     EXPECT_EQ(std::string(file_ns), file_namescheme);
-//                     if (file_styles[j] == "overlink")
-//                     {
-//                         EXPECT_EQ(std::string(block_ns), "|MESH");
-//                     }
-//                     else
-//                     {
-//                         EXPECT_EQ(std::string(block_ns), "|mesh/topo");
-//                     }
-//                 }
-//                 else
-//                 {
-//                     if (file_styles[j] == "overlink")
-//                     {
-//                         for (int domid = 0; domid < ndomains; domid ++)
-//                         {
-//                             const std::string mesh_pattern = basename + conduit::utils::file_path_separator() +"domain{:d}.silo:MESH";
-//                             const std::string meshname = conduit_fmt::format(conduit_fmt::runtime(mesh_pattern), domid);
-//                             EXPECT_EQ(meshnames[domid], meshname);
-//                         }
-//                     }
-//                     else
-//                     {
-//                         for (int domid = 0; domid < ndomains; domid ++)
-//                         {
-//                             const std::string mesh_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() + "domain_{:06d}.silo:mesh/topo";
-//                             const std::string meshname = conduit_fmt::format(conduit_fmt::runtime(mesh_pattern), domid);
-//                             EXPECT_EQ(meshnames[domid], meshname);
-//                         }
-//                     }
-//                     EXPECT_EQ(file_ns, nullptr);
-//                     EXPECT_EQ(block_ns, nullptr);
-//                 }
+                if (nameschemes[i] == "yes")
+                {
+                    EXPECT_EQ(meshnames, nullptr);
+                    EXPECT_EQ(std::string(file_ns), file_namescheme);
+                    if (file_styles[j] == "overlink")
+                    {
+                        EXPECT_EQ(std::string(block_ns), "|MESH");
+                    }
+                    else
+                    {
+                        EXPECT_EQ(std::string(block_ns), "|domain_%06d/topo|n");
+                    }
+                }
+                else
+                {
+                    if (file_styles[j] == "overlink")
+                    {
+                        for (int domid = 0; domid < ndomains; domid ++)
+                        {
+                            const std::string mesh_pattern = basename + conduit::utils::file_path_separator() +"domain{:d}.silo:MESH";
+                            const std::string meshname = conduit_fmt::format(conduit_fmt::runtime(mesh_pattern), domid);
+                            EXPECT_EQ(meshnames[domid], meshname);
+                        }
+                    }
+                    else
+                    {
+                        for (int domid = 0; domid < ndomains; domid ++)
+                        {
+                            const std::string mesh_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() + "domain_{:06d}.silo:domain_{:06d}/topo";
+                            const std::string meshname = conduit_fmt::format(conduit_fmt::runtime(mesh_pattern), domid, domid);
+                            EXPECT_EQ(meshnames[domid], meshname);
+                        }
+                    }
+                    EXPECT_EQ(file_ns, nullptr);
+                    EXPECT_EQ(block_ns, nullptr);
+                }
 
-//                 EXPECT_EQ(empty_list, nullptr);
-//                 EXPECT_EQ(empty_cnt, 0);
+                EXPECT_EQ(empty_list, nullptr);
+                EXPECT_EQ(empty_cnt, 0);
 
-//                 DBFreeMultimesh(mmesh_ptr);
-//             }
+                DBFreeMultimesh(mmesh_ptr);
+            }
 
-//             // check multivar
-//             {
-//                 const std::string var_name = (file_styles[j] == "overlink" ? "dist" : "mesh_dist");
-//                 EXPECT_TRUE(DBInqVarExists(rootfile, var_name.c_str()));
-//                 EXPECT_TRUE(DBInqVarType(rootfile, var_name.c_str()) == DB_MULTIVAR);
+            // check multivar
+            {
+                const std::string var_name = (file_styles[j] == "overlink" ? "dist" : "dist");
+                EXPECT_TRUE(DBInqVarExists(rootfile, var_name.c_str()));
+                EXPECT_TRUE(DBInqVarType(rootfile, var_name.c_str()) == DB_MULTIVAR);
 
-//                 DBmultivar *mvar_ptr = DBGetMultivar(rootfile, var_name.c_str());
+                DBmultivar *mvar_ptr = DBGetMultivar(rootfile, var_name.c_str());
 
-//                 // fetch pointers to elements inside the mmvar
-//                 char **varnames   = mvar_ptr->varnames;
-//                 char  *file_ns    = mvar_ptr->file_ns;
-//                 char  *block_ns   = mvar_ptr->block_ns;
-//                 int   *empty_list = mvar_ptr->empty_list;
-//                 int    empty_cnt  = mvar_ptr->empty_cnt;
+                // fetch pointers to elements inside the mmvar
+                char **varnames   = mvar_ptr->varnames;
+                char  *file_ns    = mvar_ptr->file_ns;
+                char  *block_ns   = mvar_ptr->block_ns;
+                int   *empty_list = mvar_ptr->empty_list;
+                int    empty_cnt  = mvar_ptr->empty_cnt;
 
-//                 if (nameschemes[i] == "yes")
-//                 {
-//                     EXPECT_EQ(varnames, nullptr);
-//                     EXPECT_EQ(std::string(file_ns), file_namescheme);
-//                     if (file_styles[j] == "overlink")
-//                     {
-//                         EXPECT_EQ(std::string(block_ns), "|dist");
-//                     }
-//                     else
-//                     {
-//                         EXPECT_EQ(std::string(block_ns), "|mesh/dist");
-//                     }
-//                     EXPECT_EQ(empty_cnt, 2);
-//                     EXPECT_EQ(empty_list[0], 2);
-//                     EXPECT_EQ(empty_list[1], 3);
-//                 }
-//                 else
-//                 {
-//                     if (file_styles[j] == "overlink")
-//                     {
-//                         for (int domid = 0; domid < ndomains; domid ++)
-//                         {
-//                             if (empty_var_domains.find(domid) != empty_var_domains.end())
-//                             {
-//                                 EXPECT_EQ(varnames[domid], std::string("EMPTY"));
-//                             }
-//                             else
-//                             {
-//                                 const std::string var_pattern = basename + conduit::utils::file_path_separator() +"domain{:d}.silo:dist";
-//                                 const std::string varname = conduit_fmt::format(conduit_fmt::runtime(var_pattern), domid);
-//                                 EXPECT_EQ(varnames[domid], varname);
-//                             }
-//                         }
-//                     }
-//                     else
-//                     {
-//                         for (int domid = 0; domid < ndomains; domid ++)
-//                         {
-//                             if (empty_var_domains.find(domid) != empty_var_domains.end())
-//                             {
-//                                 EXPECT_EQ(varnames[domid], std::string("EMPTY"));
-//                             }
-//                             else
-//                             {
-//                                 const std::string var_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() + "domain_{:06d}.silo:mesh/dist";
-//                                 const std::string varname = conduit_fmt::format(conduit_fmt::runtime(var_pattern), domid);
-//                                 EXPECT_EQ(varnames[domid], varname);
-//                             }
-//                         }
-//                     }
-//                     EXPECT_EQ(file_ns, nullptr);
-//                     EXPECT_EQ(block_ns, nullptr);
-//                     EXPECT_EQ(empty_cnt, 0);
-//                     EXPECT_EQ(empty_list, nullptr);
-//                 }
+                if (nameschemes[i] == "yes")
+                {
+                    EXPECT_EQ(varnames, nullptr);
+                    EXPECT_EQ(std::string(file_ns), file_namescheme);
+                    if (file_styles[j] == "overlink")
+                    {
+                        EXPECT_EQ(std::string(block_ns), "|dist");
+                    }
+                    else
+                    {
+                        EXPECT_EQ(std::string(block_ns), "|domain_%06d/dist|n");
+                    }
+                    EXPECT_EQ(empty_cnt, 2);
+                    EXPECT_EQ(empty_list[0], 2);
+                    EXPECT_EQ(empty_list[1], 3);
+                }
+                else
+                {
+                    if (file_styles[j] == "overlink")
+                    {
+                        for (int domid = 0; domid < ndomains; domid ++)
+                        {
+                            if (empty_var_domains.find(domid) != empty_var_domains.end())
+                            {
+                                EXPECT_EQ(varnames[domid], std::string("EMPTY"));
+                            }
+                            else
+                            {
+                                const std::string var_pattern = basename + conduit::utils::file_path_separator() +"domain{:d}.silo:dist";
+                                const std::string varname = conduit_fmt::format(conduit_fmt::runtime(var_pattern), domid);
+                                EXPECT_EQ(varnames[domid], varname);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        for (int domid = 0; domid < ndomains; domid ++)
+                        {
+                            if (empty_var_domains.find(domid) != empty_var_domains.end())
+                            {
+                                EXPECT_EQ(varnames[domid], std::string("EMPTY"));
+                            }
+                            else
+                            {
+                                const std::string var_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() + "domain_{:06d}.silo:domain_{:06d}/dist";
+                                const std::string varname = conduit_fmt::format(conduit_fmt::runtime(var_pattern), domid, domid);
+                                EXPECT_EQ(varnames[domid], varname);
+                            }
+                        }
+                    }
+                    EXPECT_EQ(file_ns, nullptr);
+                    EXPECT_EQ(block_ns, nullptr);
+                    EXPECT_EQ(empty_cnt, 0);
+                    EXPECT_EQ(empty_list, nullptr);
+                }
 
-//                 DBFreeMultivar(mvar_ptr);
-//             }
+                DBFreeMultivar(mvar_ptr);
+            }
 
-//             // check multimat
-//             {
-//                 const std::string mat_name = (file_styles[j] == "overlink" ? "MMATERIAL" : "mesh_matset");
-//                 EXPECT_TRUE(DBInqVarExists(rootfile, mat_name.c_str()));
-//                 EXPECT_TRUE(DBInqVarType(rootfile, mat_name.c_str()) == DB_MULTIMAT);
+            // check multimat
+            {
+                const std::string mat_name = (file_styles[j] == "overlink" ? "MMATERIAL" : "matset");
+                EXPECT_TRUE(DBInqVarExists(rootfile, mat_name.c_str()));
+                EXPECT_TRUE(DBInqVarType(rootfile, mat_name.c_str()) == DB_MULTIMAT);
 
-//                 DBmultimat *multimat_ptr = DBGetMultimat(rootfile, mat_name.c_str());
+                DBmultimat *multimat_ptr = DBGetMultimat(rootfile, mat_name.c_str());
 
-//                 // fetch pointers to elements inside the mmvar
-//                 char **matnames   = multimat_ptr->matnames;
-//                 char  *file_ns    = multimat_ptr->file_ns;
-//                 char  *block_ns   = multimat_ptr->block_ns;
-//                 int   *empty_list = multimat_ptr->empty_list;
-//                 int    empty_cnt  = multimat_ptr->empty_cnt;
+                // fetch pointers to elements inside the mmvar
+                char **matnames   = multimat_ptr->matnames;
+                char  *file_ns    = multimat_ptr->file_ns;
+                char  *block_ns   = multimat_ptr->block_ns;
+                int   *empty_list = multimat_ptr->empty_list;
+                int    empty_cnt  = multimat_ptr->empty_cnt;
 
-//                 if (nameschemes[i] == "yes")
-//                 {
-//                     EXPECT_EQ(matnames, nullptr);
-//                     EXPECT_EQ(std::string(file_ns), file_namescheme);
-//                     if (file_styles[j] == "overlink")
-//                     {
-//                         EXPECT_EQ(std::string(block_ns), "|MATERIAL");
-//                         EXPECT_EQ(empty_cnt, 0);
-//                         EXPECT_EQ(empty_list, nullptr);
-//                     }
-//                     else
-//                     {
-//                         EXPECT_EQ(std::string(block_ns), "|mesh/matset");
-//                         EXPECT_EQ(empty_cnt, 1);
-//                         EXPECT_EQ(empty_list[0], 2);
-//                     }
-//                 }
-//                 else
-//                 {
-//                     if (file_styles[j] == "overlink")
-//                     {
-//                         for (int domid = 0; domid < ndomains; domid ++)
-//                         {
-//                             const std::string mat_pattern = basename + conduit::utils::file_path_separator() + "domain{:d}.silo:MATERIAL";
-//                             const std::string matname = conduit_fmt::format(conduit_fmt::runtime(mat_pattern), domid);
-//                             EXPECT_EQ(matnames[domid], matname);
-//                         }
-//                     }
-//                     else
-//                     {
-//                         for (int domid = 0; domid < ndomains; domid ++)
-//                         {
-//                             if (empty_matset_domains.find(domid) != empty_matset_domains.end())
-//                             {
-//                                 EXPECT_EQ(matnames[domid], std::string("EMPTY"));
-//                             }
-//                             else
-//                             {
-//                                 const std::string mat_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() +"domain_{:06d}.silo:mesh/matset";
-//                                 const std::string matname = conduit_fmt::format(conduit_fmt::runtime(mat_pattern), domid);
-//                                 EXPECT_EQ(matnames[domid], matname);
-//                             }
-//                         }
-//                     }
-//                     EXPECT_EQ(file_ns, nullptr);
-//                     EXPECT_EQ(block_ns, nullptr);
-//                     EXPECT_EQ(empty_cnt, 0);
-//                     EXPECT_EQ(empty_list, nullptr);
-//                 }
+                if (nameschemes[i] == "yes")
+                {
+                    EXPECT_EQ(matnames, nullptr);
+                    EXPECT_EQ(std::string(file_ns), file_namescheme);
+                    if (file_styles[j] == "overlink")
+                    {
+                        EXPECT_EQ(std::string(block_ns), "|MATERIAL");
+                        EXPECT_EQ(empty_cnt, 0);
+                        EXPECT_EQ(empty_list, nullptr);
+                    }
+                    else
+                    {
+                        EXPECT_EQ(std::string(block_ns), "|domain_%06d/matset|n");
+                        EXPECT_EQ(empty_cnt, 1);
+                        EXPECT_EQ(empty_list[0], 2);
+                    }
+                }
+                else
+                {
+                    if (file_styles[j] == "overlink")
+                    {
+                        for (int domid = 0; domid < ndomains; domid ++)
+                        {
+                            const std::string mat_pattern = basename + conduit::utils::file_path_separator() + "domain{:d}.silo:MATERIAL";
+                            const std::string matname = conduit_fmt::format(conduit_fmt::runtime(mat_pattern), domid);
+                            EXPECT_EQ(matnames[domid], matname);
+                        }
+                    }
+                    else
+                    {
+                        for (int domid = 0; domid < ndomains; domid ++)
+                        {
+                            if (empty_matset_domains.find(domid) != empty_matset_domains.end())
+                            {
+                                EXPECT_EQ(matnames[domid], std::string("EMPTY"));
+                            }
+                            else
+                            {
+                                const std::string mat_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() +"domain_{:06d}.silo:domain_{:06d}/matset";
+                                const std::string matname = conduit_fmt::format(conduit_fmt::runtime(mat_pattern), domid, domid);
+                                EXPECT_EQ(matnames[domid], matname);
+                            }
+                        }
+                    }
+                    EXPECT_EQ(file_ns, nullptr);
+                    EXPECT_EQ(block_ns, nullptr);
+                    EXPECT_EQ(empty_cnt, 0);
+                    EXPECT_EQ(empty_list, nullptr);
+                }
 
-//                 DBFreeMultimat(multimat_ptr);
-//             }
+                DBFreeMultimat(multimat_ptr);
+            }
 
-//             // check dom2filemap
-//             {
-//                 EXPECT_FALSE(DBInqVarExists(rootfile, "dom2filemap"));
-//             }
+            // check dom2filemap
+            {
+                EXPECT_FALSE(DBInqVarExists(rootfile, "dom2filemap"));
+            }
 
-//             // close root file
+            // close root file
 
-//             DBClose(rootfile);
-//         }
-//     }
-// }
+            DBClose(rootfile);
+        }
+    }
+}
 
 // //-----------------------------------------------------------------------------
 // TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_m_domains_n_files)
