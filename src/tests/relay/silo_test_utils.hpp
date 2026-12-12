@@ -117,14 +117,11 @@ silo_uniform_to_rect_conversion(const std::string &coordset_name,
 }
 
 //-----------------------------------------------------------------------------
-// The Blueprint to Silo transformation changes several names
-// and some information is lost. We manually make changes so
-// that the diff will pass.
+// The Blueprint to Silo transformation modifies the mesh in key ways. We
+// manually make changes so that the diff will pass.
 void
-silo_name_changer(Node &save_mesh)
+silo_normalize_mesh_for_diff(Node &save_mesh)
 {
-    std::map<std::string, std::string> old_to_new_names;
-
     if (! save_mesh.has_path("state/domain_id"))
     {
         save_mesh["state"]["domain_id"] = 0;
@@ -280,7 +277,7 @@ silo_name_changer(Node &save_mesh)
 // and some information is lost. We manually make changes so
 // that the diff will pass.
 void
-overlink_name_changer(conduit::Node &save_mesh)
+overlink_normalize_mesh_for_diff(conduit::Node &save_mesh)
 {
     // handle state
     if (! save_mesh.has_path("state/domain_id"))
@@ -509,7 +506,7 @@ add_matset_to_spiral(Node &n_mesh, const int ndomains)
 //-----------------------------------------------------------------------------
 void
 vector_field_to_scalars_braid(Node &n_mesh, const std::string &dim)
-// TODO generalize this approach so that it works for all fields as part of overlink_name_changer
+// TODO generalize this approach so that it works for all fields as part of overlink_normalize_mesh_for_diff
 {
     Node &field_vel = n_mesh["fields"]["vel"];
 

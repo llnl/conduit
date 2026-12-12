@@ -217,7 +217,7 @@ TEST(conduit_relay_io_silo, round_trip_basic)
         {
             silo_uniform_to_rect_conversion("coords", "mesh", save_mesh);
         }
-        silo_name_changer(save_mesh);
+        silo_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -254,7 +254,7 @@ TEST(conduit_relay_io_silo, round_trip_avoid_name_collisions)
     save_mesh["specsets"].remove_child("mesh");
 
     // make changes to save mesh so the diff will pass
-    silo_name_changer(save_mesh);
+    silo_normalize_mesh_for_diff(save_mesh);
 
     // the loaded mesh will be in the multidomain format
     // but the saved mesh is in the single domain format
@@ -328,7 +328,7 @@ TEST(conduit_relay_io_silo, round_trip_braid)
             save_mesh["fields"]["radial"]["association"].reset();
             save_mesh["fields"]["radial"]["association"] = "vertex";
         }
-        silo_name_changer(save_mesh);
+        silo_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -359,7 +359,7 @@ TEST(conduit_relay_io_silo, round_trip_spiral)
         // make changes to save mesh so the diff will pass
         for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
         {
-            silo_name_changer(save_mesh[child]);
+            silo_normalize_mesh_for_diff(save_mesh[child]);
         }
 
         EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -399,7 +399,7 @@ TEST(conduit_relay_io_silo, round_trip_julia)
     EXPECT_TRUE(blueprint::mesh::verify(load_mesh, info));
 
     // make changes to save mesh so the diff will pass
-    silo_name_changer(save_mesh);
+    silo_normalize_mesh_for_diff(save_mesh);
 
     // the loaded mesh will be in the multidomain format
     // but the saved mesh is in the single domain format
@@ -451,7 +451,7 @@ TEST(conduit_relay_io_silo, round_trip_venn)
         save_mesh["fields"]["mat_check"]["values"].set_external(mat_check_new_values);
         save_mesh["fields"]["mat_check"]["matset_values"].set_external(mat_check_new_matset_values);
 
-        silo_name_changer(save_mesh);
+        silo_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -519,7 +519,7 @@ TEST(conduit_relay_io_silo, round_trip_venn_modded_matnos)
     save_mesh["fields"]["mat_check"]["values"].set_external(mat_check_new_values);
     save_mesh["fields"]["mat_check"]["matset_values"].set_external(mat_check_new_matset_values);
 
-    silo_name_changer(save_mesh);
+    silo_normalize_mesh_for_diff(save_mesh);
 
     // the loaded mesh will be in the multidomain format
     // but the saved mesh is in the single domain format
@@ -563,7 +563,7 @@ TEST(conduit_relay_io_silo, round_trip_spiral_multi_dom_materials)
         n_matset["sizes"].set_external(load_mesh[child]["matsets"]["matset"]["sizes"]);
         n_matset["offsets"].set_external(load_mesh[child]["matsets"]["matset"]["offsets"]);
 
-        silo_name_changer(save_mesh[child]);
+        silo_normalize_mesh_for_diff(save_mesh[child]);
     }
 
     EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -629,7 +629,7 @@ TEST(conduit_relay_io_silo, round_trip_grid_adjset)
         save_mesh[child]["adjsets"].remove_child("mesh_adj");
 
         // make changes to save mesh so the diff will pass
-        overlink_name_changer(save_mesh[child]);
+        overlink_normalize_mesh_for_diff(save_mesh[child]);
     }
 
     EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -667,7 +667,7 @@ TEST(conduit_relay_io_silo, round_trip_specsets)
     EXPECT_TRUE(blueprint::mesh::verify(load_mesh, info));
 
     // make changes to save mesh so the diff will pass
-    silo_name_changer(save_mesh);
+    silo_normalize_mesh_for_diff(save_mesh);
 
     // the loaded mesh will be in the multidomain format
     // but the saved mesh is in the single domain format
@@ -779,10 +779,10 @@ TEST(conduit_relay_io_silo, round_trip_units_and_labels)
         {
             save_mesh_overlink.set(save_mesh);
             vector_field_to_scalars_braid(save_mesh_overlink, dim);
-            overlink_name_changer(save_mesh_overlink);
+            overlink_normalize_mesh_for_diff(save_mesh_overlink);
         }
-        // TODO why are we doing both overlink_name_changer and silo_name_changer?
-        silo_name_changer(save_mesh);
+        // TODO why are we doing both overlink_normalize_mesh_for_diff and silo_normalize_mesh_for_diff?
+        silo_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -908,7 +908,7 @@ TEST(conduit_relay_io_silo, read_and_write_semantics)
         // make changes to save mesh so the diff will pass
         for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
         {
-            silo_name_changer(save_mesh[child]);
+            silo_normalize_mesh_for_diff(save_mesh[child]);
         }
 
         EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -954,7 +954,7 @@ TEST(conduit_relay_io_silo, missing_domain_var)
     // make changes to save mesh so the diff will pass
     for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
     {
-        silo_name_changer(save_mesh[child]);
+        silo_normalize_mesh_for_diff(save_mesh[child]);
     }
     save_mesh[2].remove_child("fields");
 
@@ -1013,7 +1013,7 @@ TEST(conduit_relay_io_silo, missing_domain_matset)
             n_matset["offsets"].set_external(load_mesh[child]["matsets"]["matset"]["offsets"]);
         }
 
-        silo_name_changer(save_mesh[child]);
+        silo_normalize_mesh_for_diff(save_mesh[child]);
     }
     save_mesh[2].remove_child("matsets");
 
@@ -1063,7 +1063,7 @@ TEST(conduit_relay_io_silo, missing_domain_mesh_trivial)
     save_mesh[2]["state"]["domain_id"] = 2;
     for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
     {
-        silo_name_changer(save_mesh[child]);
+        silo_normalize_mesh_for_diff(save_mesh[child]);
     }
 
     EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -1124,7 +1124,7 @@ TEST(conduit_relay_io_silo, missing_domain_mesh)
     save_mesh[2]["fields"].remove_child("dist");
     for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
     {
-        silo_name_changer(save_mesh[child]);
+        silo_normalize_mesh_for_diff(save_mesh[child]);
     }
 
     // we must merge the two meshes in load mesh
@@ -1221,7 +1221,7 @@ TEST(conduit_relay_io_silo, unstructured_points)
     save_mesh["fields"]["radial"]["association"].reset();
     save_mesh["fields"]["radial"]["association"] = "vertex";
 
-    silo_name_changer(save_mesh);
+    silo_normalize_mesh_for_diff(save_mesh);
 
     // the loaded mesh will be in the multidomain format
     // but the saved mesh is in the single domain format
@@ -1296,7 +1296,7 @@ TEST(conduit_relay_io_silo, overlink_specset_rules)
     spec3[0] = 1.0; spec3[1] = 0.0; spec3[2] = 1.0; spec3[3] = 0.0;
     for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
     {
-        silo_name_changer(save_mesh[child]);
+        silo_normalize_mesh_for_diff(save_mesh[child]);
     }
 
     EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -1455,7 +1455,7 @@ TEST(conduit_relay_io_silo, mixed_var_special_case)
                 }
             }
 
-            silo_name_changer(part_mesh[child]);
+            silo_normalize_mesh_for_diff(part_mesh[child]);
         }
 
         dom_id = 0;
@@ -1687,7 +1687,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_file_style)
             // make changes to save mesh so the diff will pass
             for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
             {
-                silo_name_changer(save_mesh[child]);
+                silo_normalize_mesh_for_diff(save_mesh[child]);
             }
 
             EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -1733,7 +1733,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_number_of_files)
         // make changes to save mesh so the diff will pass
         for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
         {
-            silo_name_changer(save_mesh[child]);
+            silo_normalize_mesh_for_diff(save_mesh[child]);
         }
 
         EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -1783,7 +1783,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_suffix)
         io::silo::load_mesh(filename, load_mesh);
         EXPECT_TRUE(blueprint::mesh::verify(load_mesh, info));
 
-        silo_name_changer(save_mesh);
+        silo_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -1822,7 +1822,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_root_file_ext)
         io::silo::load_mesh(filename, load_mesh);
         EXPECT_TRUE(blueprint::mesh::verify(load_mesh, info));
 
-        silo_name_changer(save_mesh);
+        silo_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -1853,7 +1853,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_silo_type)
         io::silo::load_mesh(filename, load_mesh);
         EXPECT_TRUE(blueprint::mesh::verify(load_mesh, info));
 
-        silo_name_changer(save_mesh);
+        silo_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -1891,7 +1891,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_unified_types)
         // make changes to save mesh so the diff will pass
         for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
         {
-            silo_name_changer(save_mesh[child]);
+            silo_normalize_mesh_for_diff(save_mesh[child]);
         }
 
         EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -2023,7 +2023,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_root_only)
                 n_matset["offsets"].set_external(load_mesh[child]["matsets"]["matset"]["offsets"]);
             }
 
-            silo_name_changer(save_mesh[child]);
+            silo_normalize_mesh_for_diff(save_mesh[child]);
         }
 
         EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -2261,11 +2261,11 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_n_files_n_domains
 
                 if (file_styles[j] == "overlink")
                 {
-                    overlink_name_changer(save_mesh[child]);
+                    overlink_normalize_mesh_for_diff(save_mesh[child]);
                 }
                 else
                 {
-                    silo_name_changer(save_mesh[child]);
+                    silo_normalize_mesh_for_diff(save_mesh[child]);
                 }
             }
 
@@ -2576,11 +2576,11 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_m_domains_n_files
 
                 if (file_styles[j] == "overlink")
                 {
-                    overlink_name_changer(save_mesh[child]);
+                    overlink_normalize_mesh_for_diff(save_mesh[child]);
                 }
                 else
                 {
-                    silo_name_changer(save_mesh[child]);
+                    silo_normalize_mesh_for_diff(save_mesh[child]);
                 }
             }
 
@@ -3007,7 +3007,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_overlink1)
             n_matset["sizes"].set_external(load_mesh[child]["matsets"]["MMATERIAL"]["sizes"]);
             n_matset["offsets"].set_external(load_mesh[child]["matsets"]["MMATERIAL"]["offsets"]);
 
-            overlink_name_changer(save_mesh[child]);
+            overlink_normalize_mesh_for_diff(save_mesh[child]);
         }
 
         EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -3054,7 +3054,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_overlink2)
     EXPECT_TRUE(blueprint::mesh::verify(load_mesh,info));
 
     // make changes to save mesh so the diff will pass
-    overlink_name_changer(save_mesh);
+    overlink_normalize_mesh_for_diff(save_mesh);
 
     // the loaded mesh will be in the multidomain format
     // but the saved mesh is in the single domain format
@@ -3194,7 +3194,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_overlink3)
     save_mesh["fields"]["mat_check"]["values"].set_external(mat_check_new_values);
     save_mesh["fields"]["mat_check"]["matset_values"].set_external(mat_check_new_matset_values);
 
-    overlink_name_changer(save_mesh);
+    overlink_normalize_mesh_for_diff(save_mesh);
 
     // the loaded mesh will be in the multidomain format
     // but the saved mesh is in the single domain format
@@ -3249,7 +3249,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_overlink4)
         vector_field_to_scalars_braid(save_mesh, dim);
 
         // make changes to save mesh so the diff will pass
-        overlink_name_changer(save_mesh);
+        overlink_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -3314,7 +3314,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_overlink5)
         {
             silo_uniform_to_rect_conversion("coords", "mesh", save_mesh);
         }
-        overlink_name_changer(save_mesh);
+        overlink_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -3352,7 +3352,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_overlink6)
 
     // make changes to save mesh so the diff will pass
     vector_field_to_scalars_braid(save_mesh, "2");
-    overlink_name_changer(save_mesh);
+    overlink_normalize_mesh_for_diff(save_mesh);
 
     // the loaded mesh will be in the multidomain format
     // but the saved mesh is in the single domain format
@@ -3522,7 +3522,7 @@ TEST(conduit_relay_io_silo, round_trip_read_option_matset_style)
             baseline_mesh["fields"]["mat_check"]["values"].set_external(mat_check_new_values);
             baseline_mesh["fields"]["mat_check"]["matset_values"].set_external(mat_check_new_matset_values);
 
-            silo_name_changer(baseline_mesh);
+            silo_normalize_mesh_for_diff(baseline_mesh);
 
             // the loaded mesh will be in the multidomain format
             // but the saved mesh is in the single domain format
@@ -3988,7 +3988,7 @@ TEST(conduit_relay_io_silo, compression_opts)
     // create a copy of the mesh with name changes for diffing later
     Node silo_save_mesh_name_mangled;
     silo_save_mesh_name_mangled.set(mesh);
-    silo_name_changer(silo_save_mesh_name_mangled);
+    silo_normalize_mesh_for_diff(silo_save_mesh_name_mangled);
 
     // NOTE:
     // Silo (4.12.1 and prior) have a bug where the first GZIP LEVEL option is sticky,
