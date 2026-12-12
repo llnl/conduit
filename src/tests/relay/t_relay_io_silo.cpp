@@ -217,7 +217,7 @@ TEST(conduit_relay_io_silo, round_trip_basic)
         {
             silo_uniform_to_rect_conversion("coords", "mesh", save_mesh);
         }
-        silo_name_changer("mesh", save_mesh);
+        silo_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -254,7 +254,7 @@ TEST(conduit_relay_io_silo, round_trip_avoid_name_collisions)
     save_mesh["specsets"].remove_child("mesh");
 
     // make changes to save mesh so the diff will pass
-    silo_name_changer("mesh", save_mesh);
+    silo_normalize_mesh_for_diff(save_mesh);
 
     // the loaded mesh will be in the multidomain format
     // but the saved mesh is in the single domain format
@@ -328,7 +328,7 @@ TEST(conduit_relay_io_silo, round_trip_braid)
             save_mesh["fields"]["radial"]["association"].reset();
             save_mesh["fields"]["radial"]["association"] = "vertex";
         }
-        silo_name_changer("mesh", save_mesh);
+        silo_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -359,7 +359,7 @@ TEST(conduit_relay_io_silo, round_trip_spiral)
         // make changes to save mesh so the diff will pass
         for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
         {
-            silo_name_changer("mesh", save_mesh[child]);
+            silo_normalize_mesh_for_diff(save_mesh[child]);
         }
 
         EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -399,7 +399,7 @@ TEST(conduit_relay_io_silo, round_trip_julia)
     EXPECT_TRUE(blueprint::mesh::verify(load_mesh, info));
 
     // make changes to save mesh so the diff will pass
-    silo_name_changer("mesh", save_mesh);
+    silo_normalize_mesh_for_diff(save_mesh);
 
     // the loaded mesh will be in the multidomain format
     // but the saved mesh is in the single domain format
@@ -451,7 +451,7 @@ TEST(conduit_relay_io_silo, round_trip_venn)
         save_mesh["fields"]["mat_check"]["values"].set_external(mat_check_new_values);
         save_mesh["fields"]["mat_check"]["matset_values"].set_external(mat_check_new_matset_values);
 
-        silo_name_changer("mesh", save_mesh);
+        silo_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -519,7 +519,7 @@ TEST(conduit_relay_io_silo, round_trip_venn_modded_matnos)
     save_mesh["fields"]["mat_check"]["values"].set_external(mat_check_new_values);
     save_mesh["fields"]["mat_check"]["matset_values"].set_external(mat_check_new_matset_values);
 
-    silo_name_changer("mesh", save_mesh);
+    silo_normalize_mesh_for_diff(save_mesh);
 
     // the loaded mesh will be in the multidomain format
     // but the saved mesh is in the single domain format
@@ -560,10 +560,10 @@ TEST(conduit_relay_io_silo, round_trip_spiral_multi_dom_materials)
         n_matset["volume_fractions"].set(vf_arr);
 
         // cheat a little bit - we don't have these to start
-        n_matset["sizes"].set_external(load_mesh[child]["matsets"]["mesh_matset"]["sizes"]);
-        n_matset["offsets"].set_external(load_mesh[child]["matsets"]["mesh_matset"]["offsets"]);
+        n_matset["sizes"].set_external(load_mesh[child]["matsets"]["matset"]["sizes"]);
+        n_matset["offsets"].set_external(load_mesh[child]["matsets"]["matset"]["offsets"]);
 
-        silo_name_changer("mesh", save_mesh[child]);
+        silo_normalize_mesh_for_diff(save_mesh[child]);
     }
 
     EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -629,7 +629,7 @@ TEST(conduit_relay_io_silo, round_trip_grid_adjset)
         save_mesh[child]["adjsets"].remove_child("mesh_adj");
 
         // make changes to save mesh so the diff will pass
-        overlink_name_changer(save_mesh[child]);
+        overlink_normalize_mesh_for_diff(save_mesh[child]);
     }
 
     EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -667,7 +667,7 @@ TEST(conduit_relay_io_silo, round_trip_specsets)
     EXPECT_TRUE(blueprint::mesh::verify(load_mesh, info));
 
     // make changes to save mesh so the diff will pass
-    silo_name_changer("mesh", save_mesh);
+    silo_normalize_mesh_for_diff(save_mesh);
 
     // the loaded mesh will be in the multidomain format
     // but the saved mesh is in the single domain format
@@ -779,9 +779,10 @@ TEST(conduit_relay_io_silo, round_trip_units_and_labels)
         {
             save_mesh_overlink.set(save_mesh);
             vector_field_to_scalars_braid(save_mesh_overlink, dim);
-            overlink_name_changer(save_mesh_overlink);
+            overlink_normalize_mesh_for_diff(save_mesh_overlink);
         }
-        silo_name_changer("mesh", save_mesh);
+        // TODO why are we doing both overlink_normalize_mesh_for_diff and silo_normalize_mesh_for_diff?
+        silo_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -789,14 +790,14 @@ TEST(conduit_relay_io_silo, round_trip_units_and_labels)
         EXPECT_EQ(load_mesh[0].number_of_children(), save_mesh.number_of_children());
         EXPECT_FALSE(load_mesh[0].diff(save_mesh, info, CONDUIT_EPSILON, true));
 
-        EXPECT_TRUE(load_mesh[0]["coordsets"]["mesh_mesh"].has_child("units"));
-        EXPECT_TRUE(load_mesh[0]["coordsets"]["mesh_mesh"].has_child("labels"));
-        EXPECT_TRUE(load_mesh[0]["fields"]["mesh_braid"].has_child("units"));
-        EXPECT_TRUE(load_mesh[0]["fields"]["mesh_braid"].has_child("label"));
-        EXPECT_TRUE(load_mesh[0]["fields"]["mesh_radial"].has_child("units"));
-        EXPECT_TRUE(load_mesh[0]["fields"]["mesh_radial"].has_child("label"));
-        EXPECT_TRUE(load_mesh[0]["fields"]["mesh_vel"].has_child("units"));
-        EXPECT_TRUE(load_mesh[0]["fields"]["mesh_vel"].has_child("label"));
+        EXPECT_TRUE(load_mesh[0]["coordsets"]["mesh"].has_child("units"));
+        EXPECT_TRUE(load_mesh[0]["coordsets"]["mesh"].has_child("labels"));
+        EXPECT_TRUE(load_mesh[0]["fields"]["braid"].has_child("units"));
+        EXPECT_TRUE(load_mesh[0]["fields"]["braid"].has_child("label"));
+        EXPECT_TRUE(load_mesh[0]["fields"]["radial"].has_child("units"));
+        EXPECT_TRUE(load_mesh[0]["fields"]["radial"].has_child("label"));
+        EXPECT_TRUE(load_mesh[0]["fields"]["vel"].has_child("units"));
+        EXPECT_TRUE(load_mesh[0]["fields"]["vel"].has_child("label"));
 
         if (do_overlink_too)
         {
@@ -907,7 +908,7 @@ TEST(conduit_relay_io_silo, read_and_write_semantics)
         // make changes to save mesh so the diff will pass
         for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
         {
-            silo_name_changer("mesh", save_mesh[child]);
+            silo_normalize_mesh_for_diff(save_mesh[child]);
         }
 
         EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -953,7 +954,7 @@ TEST(conduit_relay_io_silo, missing_domain_var)
     // make changes to save mesh so the diff will pass
     for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
     {
-        silo_name_changer("mesh", save_mesh[child]);
+        silo_normalize_mesh_for_diff(save_mesh[child]);
     }
     save_mesh[2].remove_child("fields");
 
@@ -1008,11 +1009,11 @@ TEST(conduit_relay_io_silo, missing_domain_matset)
             n_matset["volume_fractions"].set(vf_arr);
 
             // cheat a little bit - we don't have these to start
-            n_matset["sizes"].set_external(load_mesh[child]["matsets"]["mesh_matset"]["sizes"]);
-            n_matset["offsets"].set_external(load_mesh[child]["matsets"]["mesh_matset"]["offsets"]);
+            n_matset["sizes"].set_external(load_mesh[child]["matsets"]["matset"]["sizes"]);
+            n_matset["offsets"].set_external(load_mesh[child]["matsets"]["matset"]["offsets"]);
         }
 
-        silo_name_changer("mesh", save_mesh[child]);
+        silo_normalize_mesh_for_diff(save_mesh[child]);
     }
     save_mesh[2].remove_child("matsets");
 
@@ -1062,7 +1063,7 @@ TEST(conduit_relay_io_silo, missing_domain_mesh_trivial)
     save_mesh[2]["state"]["domain_id"] = 2;
     for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
     {
-        silo_name_changer("mesh", save_mesh[child]);
+        silo_normalize_mesh_for_diff(save_mesh[child]);
     }
 
     EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -1081,7 +1082,7 @@ TEST(conduit_relay_io_silo, missing_domain_mesh_trivial)
 // mesh is not defined on a domain but there are multiple meshes
 TEST(conduit_relay_io_silo, missing_domain_mesh)
 {
-    Node save_mesh, save_mesh2, load_mesh, load_mesh2, info, opts;
+    Node save_mesh, save_mesh2, load_mesh, load_mesh2, info, read_opts;
     const int ndomains = 4;
     blueprint::mesh::examples::spiral(ndomains, save_mesh);
     blueprint::mesh::examples::spiral(ndomains, save_mesh2);
@@ -1111,10 +1112,10 @@ TEST(conduit_relay_io_silo, missing_domain_mesh)
     remove_path_if_exists(filename);
     io::silo::save_mesh(save_mesh, basename);
 
-    opts["mesh_name"] = "mesh_topo2";
-    io::silo::load_mesh(filename, opts, load_mesh);
-    opts["mesh_name"] = "mesh_topo";
-    io::silo::load_mesh(filename, opts, load_mesh2);
+    read_opts["mesh_name"] = "topo2";
+    io::silo::load_mesh(filename, read_opts, load_mesh);
+    read_opts["mesh_name"] = "topo";
+    io::silo::load_mesh(filename, read_opts, load_mesh2);
     EXPECT_TRUE(blueprint::mesh::verify(load_mesh, info));
     EXPECT_TRUE(blueprint::mesh::verify(load_mesh2, info));
 
@@ -1123,20 +1124,20 @@ TEST(conduit_relay_io_silo, missing_domain_mesh)
     save_mesh[2]["fields"].remove_child("dist");
     for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
     {
-        silo_name_changer("mesh", save_mesh[child]);
+        silo_normalize_mesh_for_diff(save_mesh[child]);
     }
 
     // we must merge the two meshes in load mesh
     // the indexing is tricky because one is missing a domain
-    load_mesh[0]["coordsets"]["mesh_topo"].set_external(load_mesh2[0]["coordsets"]["mesh_topo"]);
-    load_mesh[0]["topologies"]["mesh_topo"].set_external(load_mesh2[0]["topologies"]["mesh_topo"]);
-    load_mesh[0]["fields"]["mesh_dist"].set_external(load_mesh2[0]["fields"]["mesh_dist"]);
-    load_mesh[1]["coordsets"]["mesh_topo"].set_external(load_mesh2[1]["coordsets"]["mesh_topo"]);
-    load_mesh[1]["topologies"]["mesh_topo"].set_external(load_mesh2[1]["topologies"]["mesh_topo"]);
-    load_mesh[1]["fields"]["mesh_dist"].set_external(load_mesh2[1]["fields"]["mesh_dist"]);
-    load_mesh[3]["coordsets"]["mesh_topo"].set_external(load_mesh2[2]["coordsets"]["mesh_topo"]);
-    load_mesh[3]["topologies"]["mesh_topo"].set_external(load_mesh2[2]["topologies"]["mesh_topo"]);
-    load_mesh[3]["fields"]["mesh_dist"].set_external(load_mesh2[2]["fields"]["mesh_dist"]);
+    load_mesh[0]["coordsets"]["topo"].set_external(load_mesh2[0]["coordsets"]["topo"]);
+    load_mesh[0]["topologies"]["topo"].set_external(load_mesh2[0]["topologies"]["topo"]);
+    load_mesh[0]["fields"]["dist"].set_external(load_mesh2[0]["fields"]["dist"]);
+    load_mesh[1]["coordsets"]["topo"].set_external(load_mesh2[1]["coordsets"]["topo"]);
+    load_mesh[1]["topologies"]["topo"].set_external(load_mesh2[1]["topologies"]["topo"]);
+    load_mesh[1]["fields"]["dist"].set_external(load_mesh2[1]["fields"]["dist"]);
+    load_mesh[3]["coordsets"]["topo"].set_external(load_mesh2[2]["coordsets"]["topo"]);
+    load_mesh[3]["topologies"]["topo"].set_external(load_mesh2[2]["topologies"]["topo"]);
+    load_mesh[3]["fields"]["dist"].set_external(load_mesh2[2]["fields"]["dist"]);
 
     EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
     NodeConstIterator l_itr = load_mesh.children();
@@ -1220,7 +1221,7 @@ TEST(conduit_relay_io_silo, unstructured_points)
     save_mesh["fields"]["radial"]["association"].reset();
     save_mesh["fields"]["radial"]["association"] = "vertex";
 
-    silo_name_changer("mesh", save_mesh);
+    silo_normalize_mesh_for_diff(save_mesh);
 
     // the loaded mesh will be in the multidomain format
     // but the saved mesh is in the single domain format
@@ -1295,7 +1296,7 @@ TEST(conduit_relay_io_silo, overlink_specset_rules)
     spec3[0] = 1.0; spec3[1] = 0.0; spec3[2] = 1.0; spec3[3] = 0.0;
     for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
     {
-        silo_name_changer("mesh", save_mesh[child]);
+        silo_normalize_mesh_for_diff(save_mesh[child]);
     }
 
     EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -1414,8 +1415,8 @@ TEST(conduit_relay_io_silo, mixed_var_special_case)
                 Node &n_matset = part_mesh[child]["matsets"]["matset"];
 
                 // cheat a little bit - we don't have these to start
-                n_matset["sizes"].set_external(load_mesh[child]["matsets"]["mesh_matset"]["sizes"]);
-                n_matset["offsets"].set_external(load_mesh[child]["matsets"]["mesh_matset"]["offsets"]);
+                n_matset["sizes"].set_external(load_mesh[child]["matsets"]["matset"]["sizes"]);
+                n_matset["offsets"].set_external(load_mesh[child]["matsets"]["matset"]["offsets"]);
             }
 
             // TODO remove when https://github.com/llnl/conduit/issues/1600
@@ -1454,7 +1455,7 @@ TEST(conduit_relay_io_silo, mixed_var_special_case)
                 }
             }
 
-            silo_name_changer("mesh", part_mesh[child]);
+            silo_normalize_mesh_for_diff(part_mesh[child]);
         }
 
         dom_id = 0;
@@ -1466,20 +1467,20 @@ TEST(conduit_relay_io_silo, mixed_var_special_case)
             const Node &l_curr = l_itr.next();
             const Node &s_curr = s_itr.next();
 
-            EXPECT_TRUE(l_curr.has_path("fields/mesh_importance/matset"));
-            EXPECT_TRUE(l_curr.has_path("fields/mesh_importance/matset_values"));
-            EXPECT_TRUE(l_curr.has_path("fields/mesh_area/matset"));
-            EXPECT_TRUE(l_curr.has_path("fields/mesh_area/matset_values"));
+            EXPECT_TRUE(l_curr.has_path("fields/importance/matset"));
+            EXPECT_TRUE(l_curr.has_path("fields/importance/matset_values"));
+            EXPECT_TRUE(l_curr.has_path("fields/area/matset"));
+            EXPECT_TRUE(l_curr.has_path("fields/area/matset_values"));
 
             // we can only do these checks in the SBE case
             // the other cases will need to rely on the diff
             if ("sparse_by_element" == matset_style)
             {
                 // check that mset vals are field vals copied for the clean domains
-                const Node &imp_mset_vals = l_curr["fields"]["mesh_importance"]["matset_values"];
-                const Node &imp_field_vals = l_curr["fields"]["mesh_importance"]["values"];
-                const Node &area_mset_vals = l_curr["fields"]["mesh_area"]["matset_values"];
-                const Node &area_field_vals = l_curr["fields"]["mesh_area"]["values"];
+                const Node &imp_mset_vals = l_curr["fields"]["importance"]["matset_values"];
+                const Node &imp_field_vals = l_curr["fields"]["importance"]["values"];
+                const Node &area_mset_vals = l_curr["fields"]["area"]["matset_values"];
+                const Node &area_field_vals = l_curr["fields"]["area"]["values"];
                 if (0 == dom_id || 2 == dom_id)
                 {
                     EXPECT_FALSE(imp_field_vals.diff(imp_mset_vals, info, CONDUIT_EPSILON, true));
@@ -1622,8 +1623,6 @@ TEST(conduit_relay_io_silo, mixed_var_special_case_errors)
 ///            "default"   ==> "root"
 ///            if overlink, this parameter is unused.
 ///
-///      mesh_name:  (used if present, default ==> "mesh")
-///
 ///      ovl_topo_name: (used if present, default ==> "")
 ///
 ///      nameschemes: "default", "yes", "no"
@@ -1632,23 +1631,35 @@ TEST(conduit_relay_io_silo, mixed_var_special_case_errors)
 ///      unified_types: "default", "yes", "no"
 ///            "default" ==> "yes"
 ///            prefer single mesh/var types versus writing an entire array
-///            of types. "yes" will prefer this if possible, "no" will
+///            of types. "yes" will prefer this if possible, "no" will 
 ///            always write the entire array.
 ///
-///      number_of_files:  {# of files}
-///            when "multi_file" or "overlink":
-///                 <= 0, use # of files == # of domains
-///                  > 0, # of files == number_of_files
+///      compression:  silo compression options string
+///            If present this string is passed to Silo's DBSetCompression
+///            method before write, and prior compression are restored after
+///            write. If present, this temporarily overrides
+///            the Silo compression option for this write and restores the
+///            previous value before returning.
 ///
 ///      verbose: "yes", "no"
 ///            "no" suppresses informational messages from the Silo mesh writer.
 ///            If present, this temporarily overrides the Silo verbose option
 ///            for this write and restores the previous value before returning.
 ///
-///      compression: silo compression options string
-///            If present, this temporarily overrides
-///            the Silo compression option for this write and restores the
-///            previous value before returning.
+///      number_of_files:  {# of files}
+///            when "multi_file" or "overlink":
+///                 <= 0, use # of files == # of domains
+///                  > 0, # of files == number_of_files
+///
+/// Note:
+///  In the non-overlink case...
+///   1) We have made the choice to output ALL topologies as multimeshes.
+///   2) If the topologies disagree on domains, we may run into trouble
+///   3) ovl_topo_name is ignored if provided.
+///  In the overlink case...
+///   1) We have made the choice to output only ONE topology as a multimesh.
+///   2) ovl_topo_name is the name of the topo we are outputting. If it is not
+///      provided, we choose the first topology in the blueprint.
 
 //-----------------------------------------------------------------------------
 TEST(conduit_relay_io_silo, round_trip_save_option_file_style)
@@ -1676,7 +1687,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_file_style)
             // make changes to save mesh so the diff will pass
             for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
             {
-                silo_name_changer("mesh", save_mesh[child]);
+                silo_normalize_mesh_for_diff(save_mesh[child]);
             }
 
             EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -1722,7 +1733,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_number_of_files)
         // make changes to save mesh so the diff will pass
         for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
         {
-            silo_name_changer("mesh", save_mesh[child]);
+            silo_normalize_mesh_for_diff(save_mesh[child]);
         }
 
         EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -1772,7 +1783,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_suffix)
         io::silo::load_mesh(filename, load_mesh);
         EXPECT_TRUE(blueprint::mesh::verify(load_mesh, info));
 
-        silo_name_changer("mesh", save_mesh);
+        silo_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -1811,7 +1822,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_root_file_ext)
         io::silo::load_mesh(filename, load_mesh);
         EXPECT_TRUE(blueprint::mesh::verify(load_mesh, info));
 
-        silo_name_changer("mesh", save_mesh);
+        silo_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -1819,32 +1830,6 @@ TEST(conduit_relay_io_silo, round_trip_save_option_root_file_ext)
         EXPECT_EQ(load_mesh[0].number_of_children(), save_mesh.number_of_children());
         EXPECT_FALSE(load_mesh[0].diff(save_mesh, info, CONDUIT_EPSILON, true));
     }
-}
-
-//-----------------------------------------------------------------------------
-TEST(conduit_relay_io_silo, round_trip_save_option_mesh_name)
-{
-    Node opts;
-    opts["mesh_name"] = "mymesh";
-
-    const std::string basename = "silo_save_option_mesh_name_basic";
-    const std::string filename = basename + ".root";
-
-    Node save_mesh, load_mesh, info;
-    blueprint::mesh::examples::basic("rectilinear", 3, 4, 0, save_mesh);
-    EXPECT_EQ(filename, io::blueprint::generate_root_filename(save_mesh, basename, "silo", opts));
-    remove_path_if_exists(filename);
-    io::silo::save_mesh(save_mesh, basename, opts);
-    io::silo::load_mesh(filename, load_mesh);
-    EXPECT_TRUE(blueprint::mesh::verify(load_mesh, info));
-
-    silo_name_changer("mymesh", save_mesh);
-
-    // the loaded mesh will be in the multidomain format
-    // but the saved mesh is in the single domain format
-    EXPECT_EQ(load_mesh.number_of_children(), 1);
-    EXPECT_EQ(load_mesh[0].number_of_children(), save_mesh.number_of_children());
-    EXPECT_FALSE(load_mesh[0].diff(save_mesh, info, CONDUIT_EPSILON, true));
 }
 
 //-----------------------------------------------------------------------------
@@ -1868,7 +1853,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_silo_type)
         io::silo::load_mesh(filename, load_mesh);
         EXPECT_TRUE(blueprint::mesh::verify(load_mesh, info));
 
-        silo_name_changer("mesh", save_mesh);
+        silo_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -1906,7 +1891,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_unified_types)
         // make changes to save mesh so the diff will pass
         for (index_t child = 0; child < save_mesh.number_of_children(); child ++)
         {
-            silo_name_changer("mesh", save_mesh[child]);
+            silo_normalize_mesh_for_diff(save_mesh[child]);
         }
 
         EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -1926,10 +1911,10 @@ TEST(conduit_relay_io_silo, round_trip_save_option_unified_types)
 
         // check multimesh
         {
-            EXPECT_TRUE(DBInqVarExists(rootfile, "mesh_topo"));
-            EXPECT_TRUE(DBInqVarType(rootfile, "mesh_topo") == DB_MULTIMESH);
+            EXPECT_TRUE(DBInqVarExists(rootfile, "topo"));
+            EXPECT_TRUE(DBInqVarType(rootfile, "topo") == DB_MULTIMESH);
 
-            DBmultimesh *mmesh_ptr = DBGetMultimesh(rootfile, "mesh_topo");
+            DBmultimesh *mmesh_ptr = DBGetMultimesh(rootfile, "topo");
 
             // fetch pointers to elements inside the mmesh
             int *mesh_types = mmesh_ptr->meshtypes;
@@ -1954,10 +1939,10 @@ TEST(conduit_relay_io_silo, round_trip_save_option_unified_types)
 
         // check multivar
         {
-            EXPECT_TRUE(DBInqVarExists(rootfile, "mesh_dist"));
-            EXPECT_TRUE(DBInqVarType(rootfile, "mesh_dist") == DB_MULTIVAR);
+            EXPECT_TRUE(DBInqVarExists(rootfile, "dist"));
+            EXPECT_TRUE(DBInqVarType(rootfile, "dist") == DB_MULTIVAR);
 
-            DBmultivar *mvar_ptr = DBGetMultivar(rootfile, "mesh_dist");
+            DBmultivar *mvar_ptr = DBGetMultivar(rootfile, "dist");
 
             // fetch pointers to elements inside the mvar
             int *var_types = mvar_ptr->vartypes;
@@ -2034,11 +2019,11 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_root_only)
                 n_matset["volume_fractions"].set(vf_arr);
 
                 // cheat a little bit - we don't have these to start
-                n_matset["sizes"].set_external(load_mesh[child]["matsets"]["mesh_matset"]["sizes"]);
-                n_matset["offsets"].set_external(load_mesh[child]["matsets"]["mesh_matset"]["offsets"]);
+                n_matset["sizes"].set_external(load_mesh[child]["matsets"]["matset"]["sizes"]);
+                n_matset["offsets"].set_external(load_mesh[child]["matsets"]["matset"]["offsets"]);
             }
 
-            silo_name_changer("mesh", save_mesh[child]);
+            silo_normalize_mesh_for_diff(save_mesh[child]);
         }
 
         EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -2065,10 +2050,10 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_root_only)
 
         // check multimesh
         {
-            EXPECT_TRUE(DBInqVarExists(rootfile, "mesh_topo"));
-            EXPECT_TRUE(DBInqVarType(rootfile, "mesh_topo") == DB_MULTIMESH);
+            EXPECT_TRUE(DBInqVarExists(rootfile, "topo"));
+            EXPECT_TRUE(DBInqVarType(rootfile, "topo") == DB_MULTIMESH);
 
-            DBmultimesh *mmesh_ptr = DBGetMultimesh(rootfile, "mesh_topo");
+            DBmultimesh *mmesh_ptr = DBGetMultimesh(rootfile, "topo");
 
             // fetch pointers to elements inside the mesh
             char **meshnames  = mmesh_ptr->meshnames;
@@ -2080,14 +2065,14 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_root_only)
             if (nameschemes[i] == "yes")
             {
                 EXPECT_EQ(meshnames, nullptr);
-                EXPECT_EQ(std::string(block_ns), "|domain_%06d/mesh/topo|n");
+                EXPECT_EQ(std::string(block_ns), "|domain_%06d/topo|n");
             }
             else
             {
                 for (int domid = 0; domid < ndomains; domid ++)
                 {
                     const std::string meshname =
-                        conduit_fmt::format("domain_{:06d}/mesh/topo", domid);
+                        conduit_fmt::format("domain_{:06d}/topo", domid);
                     EXPECT_EQ(meshnames[domid], meshname);
                 }
                 EXPECT_EQ(block_ns, nullptr);
@@ -2102,10 +2087,10 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_root_only)
 
         // check multivar
         {
-            EXPECT_TRUE(DBInqVarExists(rootfile, "mesh_dist"));
-            EXPECT_TRUE(DBInqVarType(rootfile, "mesh_dist") == DB_MULTIVAR);
+            EXPECT_TRUE(DBInqVarExists(rootfile, "dist"));
+            EXPECT_TRUE(DBInqVarType(rootfile, "dist") == DB_MULTIVAR);
 
-            DBmultivar *mvar_ptr = DBGetMultivar(rootfile, "mesh_dist");
+            DBmultivar *mvar_ptr = DBGetMultivar(rootfile, "dist");
 
             // fetch pointers to elements inside the mmvar
             char **varnames   = mvar_ptr->varnames;
@@ -2117,7 +2102,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_root_only)
             if (nameschemes[i] == "yes")
             {
                 EXPECT_EQ(varnames, nullptr);
-                EXPECT_EQ(std::string(block_ns), "|domain_%06d/mesh/dist|n");
+                EXPECT_EQ(std::string(block_ns), "|domain_%06d/dist|n");
                 EXPECT_EQ(empty_cnt, 2);
                 EXPECT_EQ(empty_list[0], 2);
                 EXPECT_EQ(empty_list[1], 3);
@@ -2133,7 +2118,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_root_only)
                     else
                     {
                         const std::string varname =
-                            conduit_fmt::format("domain_{:06d}/mesh/dist", domid);
+                            conduit_fmt::format("domain_{:06d}/dist", domid);
                         EXPECT_EQ(varnames[domid], varname);
                     }
                 }
@@ -2149,10 +2134,10 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_root_only)
 
         // check multimat
         {
-            EXPECT_TRUE(DBInqVarExists(rootfile, "mesh_matset"));
-            EXPECT_TRUE(DBInqVarType(rootfile, "mesh_matset") == DB_MULTIMAT);
+            EXPECT_TRUE(DBInqVarExists(rootfile, "matset"));
+            EXPECT_TRUE(DBInqVarType(rootfile, "matset") == DB_MULTIMAT);
 
-            DBmultimat *multimat_ptr = DBGetMultimat(rootfile, "mesh_matset");
+            DBmultimat *multimat_ptr = DBGetMultimat(rootfile, "matset");
 
             // fetch pointers to elements inside the mmvar
             char **matnames   = multimat_ptr->matnames;
@@ -2164,7 +2149,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_root_only)
             if (nameschemes[i] == "yes")
             {
                 EXPECT_EQ(matnames, nullptr);
-                EXPECT_EQ(std::string(block_ns), "|domain_%06d/mesh/matset|n");
+                EXPECT_EQ(std::string(block_ns), "|domain_%06d/matset|n");
                 EXPECT_EQ(empty_cnt, 1);
                 EXPECT_EQ(empty_list[0], 2);
             }
@@ -2179,7 +2164,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_root_only)
                     else
                     {
                         const std::string matname =
-                            conduit_fmt::format("domain_{:06d}/mesh/matset", domid);
+                            conduit_fmt::format("domain_{:06d}/matset", domid);
                         EXPECT_EQ(matnames[domid], matname);
                     }
                 }
@@ -2267,7 +2252,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_n_files_n_domains
 
                     const std::string matset_name = (file_styles[j] == "overlink" ?
                                                      "MMATERIAL" :
-                                                     "mesh_matset");
+                                                     "matset");
 
                     // cheat a little bit - we don't have these to start
                     n_matset["sizes"].set_external(load_mesh[child]["matsets"][matset_name]["sizes"]);
@@ -2276,11 +2261,11 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_n_files_n_domains
 
                 if (file_styles[j] == "overlink")
                 {
-                    overlink_name_changer(save_mesh[child]);
+                    overlink_normalize_mesh_for_diff(save_mesh[child]);
                 }
                 else
                 {
-                    silo_name_changer("mesh", save_mesh[child]);
+                    silo_normalize_mesh_for_diff(save_mesh[child]);
                 }
             }
 
@@ -2311,7 +2296,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_n_files_n_domains
 
             // check multimesh
             {
-                const std::string topo_name = (file_styles[j] == "overlink" ? "MMESH" : "mesh_topo");
+                const std::string topo_name = (file_styles[j] == "overlink" ? "MMESH" : "topo");
                 EXPECT_TRUE(DBInqVarExists(rootfile, topo_name.c_str()));
                 EXPECT_TRUE(DBInqVarType(rootfile, topo_name.c_str()) == DB_MULTIMESH);
 
@@ -2334,7 +2319,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_n_files_n_domains
                     }
                     else
                     {
-                        EXPECT_EQ(std::string(block_ns), "|mesh/topo");
+                        EXPECT_EQ(std::string(block_ns), "|domain_%06d/topo|n");
                     }
                 }
                 else
@@ -2352,8 +2337,8 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_n_files_n_domains
                     {
                         for (int domid = 0; domid < ndomains; domid ++)
                         {
-                            const std::string mesh_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() + "domain_{:06d}.silo:mesh/topo";
-                            const std::string meshname = conduit_fmt::format(conduit_fmt::runtime(mesh_pattern), domid);
+                            const std::string mesh_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() + "domain_{:06d}.silo:domain_{:06d}/topo";
+                            const std::string meshname = conduit_fmt::format(conduit_fmt::runtime(mesh_pattern), domid, domid);
                             EXPECT_EQ(meshnames[domid], meshname);
                         }
                     }
@@ -2369,7 +2354,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_n_files_n_domains
 
             // check multivar
             {
-                const std::string var_name = (file_styles[j] == "overlink" ? "dist" : "mesh_dist");
+                const std::string var_name = (file_styles[j] == "overlink" ? "dist" : "dist");
                 EXPECT_TRUE(DBInqVarExists(rootfile, var_name.c_str()));
                 EXPECT_TRUE(DBInqVarType(rootfile, var_name.c_str()) == DB_MULTIVAR);
 
@@ -2392,7 +2377,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_n_files_n_domains
                     }
                     else
                     {
-                        EXPECT_EQ(std::string(block_ns), "|mesh/dist");
+                        EXPECT_EQ(std::string(block_ns), "|domain_%06d/dist|n");
                     }
                     EXPECT_EQ(empty_cnt, 2);
                     EXPECT_EQ(empty_list[0], 2);
@@ -2426,8 +2411,8 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_n_files_n_domains
                             }
                             else
                             {
-                                const std::string var_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() + "domain_{:06d}.silo:mesh/dist";
-                                const std::string varname = conduit_fmt::format(conduit_fmt::runtime(var_pattern), domid);
+                                const std::string var_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() + "domain_{:06d}.silo:domain_{:06d}/dist";
+                                const std::string varname = conduit_fmt::format(conduit_fmt::runtime(var_pattern), domid, domid);
                                 EXPECT_EQ(varnames[domid], varname);
                             }
                         }
@@ -2443,7 +2428,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_n_files_n_domains
 
             // check multimat
             {
-                const std::string mat_name = (file_styles[j] == "overlink" ? "MMATERIAL" : "mesh_matset");
+                const std::string mat_name = (file_styles[j] == "overlink" ? "MMATERIAL" : "matset");
                 EXPECT_TRUE(DBInqVarExists(rootfile, mat_name.c_str()));
                 EXPECT_TRUE(DBInqVarType(rootfile, mat_name.c_str()) == DB_MULTIMAT);
 
@@ -2468,7 +2453,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_n_files_n_domains
                     }
                     else
                     {
-                        EXPECT_EQ(std::string(block_ns), "|mesh/matset");
+                        EXPECT_EQ(std::string(block_ns), "|domain_%06d/matset|n");
                         EXPECT_EQ(empty_cnt, 1);
                         EXPECT_EQ(empty_list[0], 2);
                     }
@@ -2494,8 +2479,8 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_n_files_n_domains
                             }
                             else
                             {
-                                const std::string mat_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() +"domain_{:06d}.silo:mesh/matset";
-                                const std::string matname = conduit_fmt::format(conduit_fmt::runtime(mat_pattern), domid);
+                                const std::string mat_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() +"domain_{:06d}.silo:domain_{:06d}/matset";
+                                const std::string matname = conduit_fmt::format(conduit_fmt::runtime(mat_pattern), domid, domid);
                                 EXPECT_EQ(matnames[domid], matname);
                             }
                         }
@@ -2582,7 +2567,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_m_domains_n_files
 
                     const std::string matset_name = (file_styles[j] == "overlink" ?
                                                      "MMATERIAL" :
-                                                     "mesh_matset");
+                                                     "matset");
 
                     // cheat a little bit - we don't have these to start
                     n_matset["sizes"].set_external(load_mesh[child]["matsets"][matset_name]["sizes"]);
@@ -2591,11 +2576,11 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_m_domains_n_files
 
                 if (file_styles[j] == "overlink")
                 {
-                    overlink_name_changer(save_mesh[child]);
+                    overlink_normalize_mesh_for_diff(save_mesh[child]);
                 }
                 else
                 {
-                    silo_name_changer("mesh", save_mesh[child]);
+                    silo_normalize_mesh_for_diff(save_mesh[child]);
                 }
             }
 
@@ -2634,7 +2619,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_m_domains_n_files
 
             // check multimesh
             {
-                const std::string topo_name = (file_styles[j] == "overlink" ? "MMESH" : "mesh_topo");
+                const std::string topo_name = (file_styles[j] == "overlink" ? "MMESH" : "topo");
                 EXPECT_TRUE(DBInqVarExists(rootfile, topo_name.c_str()));
                 EXPECT_TRUE(DBInqVarType(rootfile, topo_name.c_str()) == DB_MULTIMESH);
 
@@ -2657,7 +2642,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_m_domains_n_files
                     }
                     else
                     {
-                        EXPECT_EQ(std::string(block_ns), "|domain_%06d/mesh/topo|n");
+                        EXPECT_EQ(std::string(block_ns), "|domain_%06d/topo|n");
                     }
                 }
                 else
@@ -2677,7 +2662,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_m_domains_n_files
                     {
                         for (int domid = 0; domid < ndomains; domid ++)
                         {
-                            const std::string mesh_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() + "file_{:06d}.silo:domain_{:06d}/mesh/topo";
+                            const std::string mesh_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() + "file_{:06d}.silo:domain_{:06d}/topo";
                             const std::string meshname = conduit_fmt::format(conduit_fmt::runtime(mesh_pattern),
                                                                              dom2filemap.at(domid),
                                                                              domid);
@@ -2696,7 +2681,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_m_domains_n_files
 
             // check multivar
             {
-                const std::string var_name = (file_styles[j] == "overlink" ? "dist" : "mesh_dist");
+                const std::string var_name = (file_styles[j] == "overlink" ? "dist" : "dist");
                 EXPECT_TRUE(DBInqVarExists(rootfile, var_name.c_str()));
                 EXPECT_TRUE(DBInqVarType(rootfile, var_name.c_str()) == DB_MULTIVAR);
 
@@ -2719,7 +2704,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_m_domains_n_files
                     }
                     else
                     {
-                        EXPECT_EQ(std::string(block_ns), "|domain_%06d/mesh/dist|n");
+                        EXPECT_EQ(std::string(block_ns), "|domain_%06d/dist|n");
                     }
                     EXPECT_EQ(empty_cnt, 2);
                     EXPECT_EQ(empty_list[0], 2);
@@ -2756,7 +2741,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_m_domains_n_files
                             }
                             else
                             {
-                                const std::string var_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() + "file_{:06d}.silo:domain_{:06d}/mesh/dist";
+                                const std::string var_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() + "file_{:06d}.silo:domain_{:06d}/dist";
                                 const std::string varname = conduit_fmt::format(conduit_fmt::runtime(var_pattern),
                                                                                 dom2filemap.at(domid),
                                                                                 domid);
@@ -2776,7 +2761,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_m_domains_n_files
 
             // check multimat
             {
-                const std::string mat_name = (file_styles[j] == "overlink" ? "MMATERIAL" : "mesh_matset");
+                const std::string mat_name = (file_styles[j] == "overlink" ? "MMATERIAL" : "matset");
                 EXPECT_TRUE(DBInqVarExists(rootfile, mat_name.c_str()));
                 EXPECT_TRUE(DBInqVarType(rootfile, mat_name.c_str()) == DB_MULTIMAT);
 
@@ -2801,7 +2786,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_m_domains_n_files
                     }
                     else
                     {
-                        EXPECT_EQ(std::string(block_ns), "|domain_%06d/mesh/matset|n");
+                        EXPECT_EQ(std::string(block_ns), "|domain_%06d/matset|n");
                         EXPECT_EQ(empty_cnt, 1);
                         EXPECT_EQ(empty_list[0], 2);
                     }
@@ -2829,7 +2814,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_nameschemes_m_domains_n_files
                             }
                             else
                             {
-                                const std::string mat_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() +"file_{:06d}.silo:domain_{:06d}/mesh/matset";
+                                const std::string mat_pattern = basename + ".cycle_000000" + conduit::utils::file_path_separator() +"file_{:06d}.silo:domain_{:06d}/matset";
                                 const std::string matname = conduit_fmt::format(conduit_fmt::runtime(mat_pattern),
                                                                                 dom2filemap.at(domid),
                                                                                 domid);
@@ -3022,7 +3007,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_overlink1)
             n_matset["sizes"].set_external(load_mesh[child]["matsets"]["MMATERIAL"]["sizes"]);
             n_matset["offsets"].set_external(load_mesh[child]["matsets"]["MMATERIAL"]["offsets"]);
 
-            overlink_name_changer(save_mesh[child]);
+            overlink_normalize_mesh_for_diff(save_mesh[child]);
         }
 
         EXPECT_EQ(load_mesh.number_of_children(), save_mesh.number_of_children());
@@ -3069,7 +3054,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_overlink2)
     EXPECT_TRUE(blueprint::mesh::verify(load_mesh,info));
 
     // make changes to save mesh so the diff will pass
-    overlink_name_changer(save_mesh);
+    overlink_normalize_mesh_for_diff(save_mesh);
 
     // the loaded mesh will be in the multidomain format
     // but the saved mesh is in the single domain format
@@ -3209,7 +3194,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_overlink3)
     save_mesh["fields"]["mat_check"]["values"].set_external(mat_check_new_values);
     save_mesh["fields"]["mat_check"]["matset_values"].set_external(mat_check_new_matset_values);
 
-    overlink_name_changer(save_mesh);
+    overlink_normalize_mesh_for_diff(save_mesh);
 
     // the loaded mesh will be in the multidomain format
     // but the saved mesh is in the single domain format
@@ -3264,7 +3249,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_overlink4)
         vector_field_to_scalars_braid(save_mesh, dim);
 
         // make changes to save mesh so the diff will pass
-        overlink_name_changer(save_mesh);
+        overlink_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -3329,7 +3314,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_overlink5)
         {
             silo_uniform_to_rect_conversion("coords", "mesh", save_mesh);
         }
-        overlink_name_changer(save_mesh);
+        overlink_normalize_mesh_for_diff(save_mesh);
 
         // the loaded mesh will be in the multidomain format
         // but the saved mesh is in the single domain format
@@ -3367,7 +3352,7 @@ TEST(conduit_relay_io_silo, round_trip_save_option_overlink6)
 
     // make changes to save mesh so the diff will pass
     vector_field_to_scalars_braid(save_mesh, "2");
-    overlink_name_changer(save_mesh);
+    overlink_normalize_mesh_for_diff(save_mesh);
 
     // the loaded mesh will be in the multidomain format
     // but the saved mesh is in the single domain format
@@ -3537,7 +3522,7 @@ TEST(conduit_relay_io_silo, round_trip_read_option_matset_style)
             baseline_mesh["fields"]["mat_check"]["values"].set_external(mat_check_new_values);
             baseline_mesh["fields"]["mat_check"]["matset_values"].set_external(mat_check_new_matset_values);
 
-            silo_name_changer("mesh", baseline_mesh);
+            silo_normalize_mesh_for_diff(baseline_mesh);
 
             // the loaded mesh will be in the multidomain format
             // but the saved mesh is in the single domain format
@@ -4003,7 +3988,7 @@ TEST(conduit_relay_io_silo, compression_opts)
     // create a copy of the mesh with name changes for diffing later
     Node silo_save_mesh_name_mangled;
     silo_save_mesh_name_mangled.set(mesh);
-    silo_name_changer("mesh", silo_save_mesh_name_mangled);
+    silo_normalize_mesh_for_diff(silo_save_mesh_name_mangled);
 
     // NOTE:
     // Silo (4.12.1 and prior) have a bug where the first GZIP LEVEL option is sticky,

@@ -1402,11 +1402,11 @@ TEST(conduit_blueprint_mesh_relay, spiral_multi_file_yaml_json_hdf5_silo)
         #ifdef CONDUIT_RELAY_IO_SILO_ENABLED
         if(protocol == "silo")
         {
-            // silo does not always preserve names or mesh types so we
+            // silo save makes several key changes to the mesh so we
             // use a test helper on the input to make things comparable
             for(int dom_idx =0; dom_idx <n_local_domains; dom_idx++)
             {
-                silo_name_changer("mesh", data.child(dom_idx));
+                silo_normalize_mesh_for_diff(data.child(dom_idx));
             }
         }
         #endif

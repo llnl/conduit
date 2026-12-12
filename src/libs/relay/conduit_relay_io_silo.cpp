@@ -1510,6 +1510,7 @@ generate_silo_mb_data(const Node &n_mesh_state,
                       const int num_files,
                       const int global_num_domains,
                       const bool root_only,
+                      const bool write_overlink,
                       const Node &dom_flags,
                       const bool do_nameschemes,
                       std::vector<std::string> &name_strings,
@@ -1581,24 +1582,26 @@ generate_silo_mb_data(const Node &n_mesh_state,
                 // single file case
                 if (root_only)
                 {
-                    if (global_num_domains == 1)
+                    generated_silo_name = conduit_fmt::format(conduit_fmt::runtime(silo_path),
+                                                              domain_index,
+                                                              silo_name);
+                }
+                // num domains == num files case
+                else if (global_num_domains == num_files)
+                {
+                    if (write_overlink)
                     {
                         generated_silo_name = conduit_fmt::format(conduit_fmt::runtime(silo_path),
+                                                                  domain_index,
                                                                   silo_name);
                     }
                     else
                     {
                         generated_silo_name = conduit_fmt::format(conduit_fmt::runtime(silo_path),
                                                                   domain_index,
+                                                                  domain_index,
                                                                   silo_name);
                     }
-                }
-                // num domains == num files case
-                else if (global_num_domains == num_files)
-                {
-                    generated_silo_name = conduit_fmt::format(conduit_fmt::runtime(silo_path),
-                                                              domain_index,
-                                                              silo_name);
                 }
                 // m to n case
                 else
@@ -4341,17 +4344,17 @@ honor_material_dependent_fields(const int domain_start,
 
     // we create a structure like this:
     //
-    // mesh_area: "yes"
-    // mesh_background: "no"
-    // mesh_circle_a: "no"
-    // mesh_circle_b: "no"
-    // mesh_circle_c: "no"
-    // mesh_importance: "yes"
-    // mesh_mat_check: "yes"
-    // mesh_overlap: "no"
-    // mesh_radius_a: "no"
-    // mesh_radius_b: "no"
-    // mesh_radius_c: "no"
+    // area: "yes"
+    // background: "no"
+    // circle_a: "no"
+    // circle_b: "no"
+    // circle_c: "no"
+    // importance: "yes"
+    // mat_check: "yes"
+    // overlap: "no"
+    // radius_a: "no"
+    // radius_b: "no"
+    // radius_c: "no"
 
     int error = 0;
     std::ostringstream error_oss;
@@ -4448,21 +4451,21 @@ honor_material_dependent_fields(const int domain_start,
     // after the communication, we have a structure like this:
     // 
     // - 
-    //   mesh_area: "yes"
-    //   mesh_background: "no"
-    //   mesh_circle_a: "no"
-    //   mesh_circle_b: "no"
-    //   mesh_circle_c: "no"
-    //   mesh_importance: "yes"
-    //   mesh_mat_check: "yes"
-    //   mesh_overlap: "no"
-    //   mesh_radius_a: "no"
-    //   mesh_radius_b: "no"
-    //   mesh_radius_c: "no"
+    //   area: "yes"
+    //   background: "no"
+    //   circle_a: "no"
+    //   circle_b: "no"
+    //   circle_c: "no"
+    //   importance: "yes"
+    //   mat_check: "yes"
+    //   overlap: "no"
+    //   radius_a: "no"
+    //   radius_b: "no"
+    //   radius_c: "no"
     // -
-    //   mesh_area: "yes"
-    //   mesh_background: "no"
-    //   mesh_circle_a: "no"
+    //   area: "yes"
+    //   background: "no"
+    //   circle_a: "no"
     //   ...
 
     // now we must unify the sources of truth across ranks
@@ -4498,17 +4501,17 @@ honor_material_dependent_fields(const int domain_start,
 
     // finally, we are back to a structure like this, but unified over all ranks:
     //
-    // mesh_area: "yes"
-    // mesh_background: "no"
-    // mesh_circle_a: "no"
-    // mesh_circle_b: "no"
-    // mesh_circle_c: "no"
-    // mesh_importance: "yes"
-    // mesh_mat_check: "yes"
-    // mesh_overlap: "no"
-    // mesh_radius_a: "no"
-    // mesh_radius_b: "no"
-    // mesh_radius_c: "no"
+    // area: "yes"
+    // background: "no"
+    // circle_a: "no"
+    // circle_b: "no"
+    // circle_c: "no"
+    // importance: "yes"
+    // mat_check: "yes"
+    // overlap: "no"
+    // radius_a: "no"
+    // radius_b: "no"
+    // radius_c: "no"
     //
     // stored in `fields_material_status`
 
@@ -7667,14 +7670,15 @@ void write_multimesh(DBfile *dbfile,
                      const std::string &topo_name,
                      const Node &root,
                      const int global_num_domains,
-                     const std::string &multimesh_name,
-                     const bool overlink,
+                     const bool write_overlink,
                      const bool prefer_unified_types,
                      const bool do_nameschemes)
 {
+    const std::string multimesh_name = write_overlink ? "MMESH" : topo_name;
+
     const int num_files = root["number_of_files"].as_int();
     const bool root_only = root["file_style"].as_string() == "root_only";
-    const std::string silo_meshname = overlink ? "MESH": topo_name;
+    const std::string silo_meshname = write_overlink ? "MESH": topo_name;
     const std::string &global_file_namescheme = root["global_file_namescheme"].as_string();
     const std::string &global_block_namescheme = root["global_block_namescheme"].as_string();
     std::vector<std::string> domain_name_strings;
@@ -7686,6 +7690,7 @@ void write_multimesh(DBfile *dbfile,
                                   num_files,
                                   global_num_domains,
                                   root_only,
+                                  write_overlink,
                                   root["type_domain_info"]["meshes"][topo_name + "_status"],
                                   do_nameschemes,
                                   domain_name_strings,
@@ -7778,7 +7783,6 @@ void write_multimesh(DBfile *dbfile,
 
 //-----------------------------------------------------------------------------
 void write_multimeshes(DBfile *dbfile,
-                       const std::string &opts_out_mesh_name,
                        const std::string &ovl_topo_name,
                        const Node &root,
                        const bool write_overlink,
@@ -7786,7 +7790,7 @@ void write_multimeshes(DBfile *dbfile,
                        const bool do_nameschemes)
 {
     const int global_num_domains = root["number_of_domains"].to_index_t();
-    const Node &n_mesh = root["blueprint_index"][opts_out_mesh_name];
+    const Node &n_mesh = root["blueprint_index"];
     const Node &n_type_dom_info = root["type_domain_info"];
 
     // these should be the same b/c the num domains the bp index was given
@@ -7802,7 +7806,6 @@ void write_multimeshes(DBfile *dbfile,
                         ovl_topo_name,
                         root,
                         global_num_domains,
-                        opts_out_mesh_name, // "MMESH"
                         write_overlink,
                         prefer_unified_types,
                         do_nameschemes);
@@ -7815,7 +7818,6 @@ void write_multimeshes(DBfile *dbfile,
         {
             topo_itr.next();
             const std::string topo_name = topo_itr.name();
-            const std::string multimesh_name = opts_out_mesh_name + "_" + topo_name;
 
             // did we actually write this mesh to silo?
             if (! n_type_dom_info.has_path("meshes/" + topo_name + "_status"))
@@ -7829,7 +7831,6 @@ void write_multimeshes(DBfile *dbfile,
                             topo_name,
                             root,
                             global_num_domains,
-                            multimesh_name,
                             write_overlink,
                             prefer_unified_types,
                             do_nameschemes);
@@ -7840,7 +7841,6 @@ void write_multimeshes(DBfile *dbfile,
 //-----------------------------------------------------------------------------
 void
 write_multivars(DBfile *dbfile,
-                const std::string &opts_mesh_name,
                 const std::string &ovl_topo_name,
                 const Node &root,
                 const bool write_overlink,
@@ -7849,7 +7849,7 @@ write_multivars(DBfile *dbfile,
 {
     const int num_files = root["number_of_files"].to_index_t();
     const int global_num_domains = root["number_of_domains"].to_index_t();
-    const Node &n_mesh = root["blueprint_index"][opts_mesh_name];
+    const Node &n_mesh = root["blueprint_index"];
     const Node &n_type_dom_info = root["type_domain_info"];
     const bool root_only = root["file_style"].as_string() == "root_only";
     const std::string &global_file_namescheme = root["global_file_namescheme"].as_string();
@@ -7915,6 +7915,7 @@ write_multivars(DBfile *dbfile,
                                                   num_files,
                                                   global_num_domains,
                                                   root_only,
+                                                  write_overlink,
                                                   root["type_domain_info"]["vars"][var_name + "_status"],
                                                   do_nameschemes,
                                                   var_name_strings,
@@ -7930,13 +7931,13 @@ write_multivars(DBfile *dbfile,
                     std::string multimesh_name, multivar_name;
                     if (write_overlink)
                     {
-                        multimesh_name = opts_mesh_name;
+                        multimesh_name = "MMESH";
                         multivar_name = var_name;
                     }
                     else
                     {
-                        multimesh_name = opts_mesh_name + "_" + linked_topo_name;
-                        multivar_name = opts_mesh_name + "_" + var_name;
+                        multimesh_name = linked_topo_name;
+                        multivar_name = var_name;
                     }
 
                     // have to const_cast because converting to void *
@@ -8016,7 +8017,6 @@ write_multivars(DBfile *dbfile,
 //-----------------------------------------------------------------------------
 void
 write_multimats(DBfile *dbfile,
-                const std::string &opts_mesh_name,
                 const std::string &ovl_topo_name,
                 const Node &root,
                 const bool write_overlink,
@@ -8024,7 +8024,7 @@ write_multimats(DBfile *dbfile,
 {
     const int num_files = root["number_of_files"].to_index_t();
     const int global_num_domains = root["number_of_domains"].to_index_t();
-    const Node &n_mesh = root["blueprint_index"][opts_mesh_name];
+    const Node &n_mesh = root["blueprint_index"];
     const Node &n_type_dom_info = root["type_domain_info"];
     const bool root_only = root["file_style"].as_string() == "root_only";
     const std::string &global_file_namescheme = root["global_file_namescheme"].as_string();
@@ -8068,6 +8068,7 @@ write_multimats(DBfile *dbfile,
                                               num_files,
                                               global_num_domains,
                                               root_only,
+                                              write_overlink,
                                               root["type_domain_info"]["matsets"][matset_name + "_status"],
                                               do_nameschemes,
                                               matset_name_strings,
@@ -8080,12 +8081,8 @@ write_multimats(DBfile *dbfile,
                     "Error freeing optlist."};
                 CONDUIT_ASSERT(optlist.getSiloObject(), "Error creating options");
 
-                const std::string multimesh_name = (write_overlink ?
-                                                    opts_mesh_name :
-                                                    opts_mesh_name + "_" + linked_topo_name);
-                const std::string multimat_name = (write_overlink ?
-                                                   "MMATERIAL" :
-                                                   opts_mesh_name + "_" + silo_matset_name);
+                const std::string multimesh_name = (write_overlink ? "MMESH" : linked_topo_name);
+                const std::string multimat_name = (write_overlink ? "MMATERIAL" : silo_matset_name);
 
                 // extract info from the material map to save to dbopts
                 int nmat;
@@ -8154,7 +8151,6 @@ write_multimats(DBfile *dbfile,
 //-----------------------------------------------------------------------------
 int
 write_multimatspecs(DBfile *dbfile,
-                    const std::string &opts_mesh_name,
                     const std::string &ovl_topo_name,
                     const Node &root,
                     const bool write_overlink,
@@ -8163,7 +8159,7 @@ write_multimatspecs(DBfile *dbfile,
 {
     const int num_files = root["number_of_files"].to_index_t();
     const int global_num_domains = root["number_of_domains"].to_index_t();
-    const Node &n_mesh = root["blueprint_index"][opts_mesh_name];
+    const Node &n_mesh = root["blueprint_index"];
     const Node &n_type_dom_info = root["type_domain_info"];
     const bool root_only = root["file_style"].as_string() == "root_only";
     const std::string &global_file_namescheme = root["global_file_namescheme"].as_string();
@@ -8240,21 +8236,18 @@ write_multimatspecs(DBfile *dbfile,
                                               num_files,
                                               global_num_domains,
                                               root_only,
+                                              write_overlink,
                                               root["type_domain_info"]["specsets"][specset_name + "_status"],
                                               do_nameschemes,
                                               specset_name_strings,
                                               &empty_domains);
 
-                const std::string silo_matset_name = (write_overlink ? "MATERIAL" : linked_matset_name);
-                const std::string multimesh_name = (write_overlink ?
-                                                    opts_mesh_name :
-                                                    opts_mesh_name + "_" + linked_topo_name);
-                const std::string multimat_name = (write_overlink ?
-                                                   "MMATERIAL" :
-                                                   opts_mesh_name + "_" + silo_matset_name);
-                const std::string multimatspec_name = (write_overlink ?
-                                                       "M" + silo_specset_name :
-                                                       opts_mesh_name + "_" + silo_specset_name);
+                const std::string multimesh_name = 
+                    (write_overlink ? "MMESH" : linked_topo_name);
+                const std::string multimat_name = 
+                    (write_overlink ? "MMATERIAL" : linked_matset_name);
+                const std::string multimatspec_name = 
+                    (write_overlink ? "M" + silo_specset_name : silo_specset_name);
 
                 // extract info from the material map to save to dbopts
                 int nmat;
@@ -8367,11 +8360,9 @@ write_multimatspecs(DBfile *dbfile,
 //-----------------------------------------------------------------------------
 // only for overlink
 void
-write_pad_dims(DBfile *dbfile,
-               const std::string &opts_mesh_name,
-               const Node &root)
+write_pad_dims(DBfile *dbfile, const Node &root)
 {
-    const Node &n_mesh = root["blueprint_index"][opts_mesh_name];
+    const Node &n_mesh = root["blueprint_index"];
     // this only applies to structured topos
     // (quadmeshes, so rectilinear, uniform, and structured)
     // we can grab the "first" topo because we know there is only one.
@@ -8406,11 +8397,9 @@ write_pad_dims(DBfile *dbfile,
 //-----------------------------------------------------------------------------
 // only for overlink
 void
-write_var_attributes(DBfile *dbfile,
-                     const std::string &opts_mesh_name,
-                     const Node &root)
+write_var_attributes(DBfile *dbfile, const Node &root)
 {
-    const Node &n_mesh = root["blueprint_index"][opts_mesh_name];
+    const Node &n_mesh = root["blueprint_index"];
     const Node &n_type_dom_info = root["type_domain_info"];
     if (n_mesh.has_child("fields"))
     {
@@ -8624,8 +8613,6 @@ write_dom2filemap(DBfile *dbfile,
 ///            "default"   ==> "root"
 ///            if overlink, this parameter is unused.
 ///
-///      mesh_name:  (used if present, default ==> "mesh")
-///
 ///      ovl_topo_name: (used if present, default ==> "")
 ///
 ///      nameschemes: "default", "yes", "no"
@@ -8657,16 +8644,11 @@ write_dom2filemap(DBfile *dbfile,
 /// Note:
 ///  In the non-overlink case...
 ///   1) We have made the choice to output ALL topologies as multimeshes.
-///   2) We prepend the provided mesh_name to each of these topo names. We do
-///      this to avoid a name collision in the root only + single domain case.
-///      We do this across all cases for the sake of consistency. We also use
-///      the mesh_name as the name of the silo directory within each silo file
-///      where data is stored.
+///   2) If the topologies disagree on domains, we may run into trouble
 ///   3) ovl_topo_name is ignored if provided.
 ///  In the overlink case...
 ///   1) We have made the choice to output only ONE topology as a multimesh.
-///   2) mesh_name is ignored if provided and changed to "MMESH"
-///   3) ovl_topo_name is the name of the topo we are outputting. If it is not
+///   2) ovl_topo_name is the name of the topo we are outputting. If it is not
 ///      provided, we choose the first topology in the blueprint.
 //-----------------------------------------------------------------------------
 void CONDUIT_RELAY_API write_mesh(const Node &mesh,
@@ -8680,7 +8662,6 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
     std::string opts_silo_type            = "default";
     std::string opts_suffix               = "default";
     std::string opts_root_file_ext        = "default";
-    std::string opts_out_mesh_name        = "mesh"; // used only for the non-overlink case
     std::string opts_ovl_topo_name        = ""; // used only for the overlink case
     bool        opts_nameschemes          = false;
     bool        opts_prefer_unified_types = true;
@@ -8750,15 +8731,6 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
                           << opts_root_file_ext << "\"\n"
                           " expected: \"default\", \"root\", or \"silo\"");
         }
-    }
-
-    // check for + validate mesh_name option
-    if(opts.has_child("mesh_name") && opts["mesh_name"].dtype().is_string())
-    {
-        opts_out_mesh_name = opts["mesh_name"].as_string();
-        CONDUIT_ASSERT(detail::check_alphanumeric(opts_out_mesh_name),
-                       "Silo write_mesh mesh_name " << opts_out_mesh_name <<
-                       " contains non-alphanumeric characters. Exiting.");
     }
 
     // we only care about this argument if we are using overlink
@@ -9034,9 +9006,6 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
             }
             return;
         }
-
-        // hardcode this so that we use the correct name going forward
-        opts_out_mesh_name = "MMESH";
     }
 
     // ----------------------------------------------------
@@ -9153,16 +9122,16 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
 #ifdef CONDUIT_RELAY_IO_MPI_ENABLED
     // Collective call: all ranks must enter, including ranks with no domains.
     ::conduit::blueprint::mpi::mesh::generate_index(multi_dom,
-                                                    opts_out_mesh_name,
-                                                    bp_idx[opts_out_mesh_name],
+                                                    "",
+                                                    bp_idx,
                                                     mpi_comm);
 #else
     if(local_num_domains > 0)
     {
         ::conduit::blueprint::mesh::generate_index(multi_dom,
-                                                   opts_out_mesh_name,
+                                                   "",
                                                    global_num_domains,
-                                                   bp_idx[opts_out_mesh_name]);
+                                                   bp_idx);
     }
 #endif
 
@@ -9180,7 +9149,7 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
     if (write_overlink)
     {
         int ovl_mspecies_object_index = 0;
-        auto specset_itr = bp_idx[opts_out_mesh_name]["specsets"].children();
+        auto specset_itr = bp_idx["specsets"].children();
         while (specset_itr.has_next())
         {
             // these continue cases mirror the error cases in silo_write_specset
@@ -9207,7 +9176,7 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
             }
             const std::string linked_matset_name = specset_idx["matset"].as_string();
 
-            if (! bp_idx[opts_out_mesh_name].has_path("matsets/" + linked_matset_name + "/topology"))
+            if (! bp_idx.has_path("matsets/" + linked_matset_name + "/topology"))
             {
                 // linked matset is invalid or missing topo
                 ovl_specset_names[specset_name] = std::make_pair(
@@ -9215,7 +9184,7 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
                     "an invalid linked matset. Skipping.");
                 continue;
             }
-            const std::string linked_topo_name = bp_idx[opts_out_mesh_name]["matsets"][linked_matset_name]["topology"].as_string();
+            const std::string linked_topo_name = bp_idx["matsets"][linked_matset_name]["topology"].as_string();
 
             if (linked_topo_name != opts_ovl_topo_name)
             {
@@ -9305,7 +9274,7 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
                     &DBClose,
                     "Error closing Silo file: " + root_filename};
 
-                for (int i = 0; i < local_num_domains; ++i)
+                for (int local_domain_id = 0; local_domain_id < local_num_domains; ++local_domain_id)
                 {
                     // if truncate, first rank to touch the file needs
                     // to open at
@@ -9334,31 +9303,21 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
                             "Error opening Silo file for writing: " << root_filename);
                     }
 
-                    const Node &dom = multi_dom.child(i);
-                    // figure out the proper mesh path the file
-                    std::string mesh_path;
+                    const Node &dom = multi_dom.child(local_domain_id);
 
-                    uint64 domain = dom["state/domain_id"].to_uint64();
-                    if (global_num_domains == 1)
-                    {
-                        // no domain prefix, write to mesh name
-                        mesh_path = opts_out_mesh_name;
-                    }
-                    else
-                    {
-                        // multiple domains, we need to use a domain prefix
-                        mesh_path = conduit_fmt::format("domain_{:06d}/{}",
-                                                        domain,
-                                                        opts_out_mesh_name);
-                        // we cannot have overlink in the root_only case so no need to handle it
-                    }
+                    // figure out the proper mesh path the file
+                    const uint64 global_domain_id = dom["state/domain_id"].to_uint64();
+                    const std::string mesh_path = 
+                        conduit_fmt::format("domain_{:06d}", global_domain_id);
+                    // we cannot have overlink in the root_only case so no need to handle it here
+
                     silo_mesh_write(dbfile.getSiloObject(),
                                     dom,
                                     mesh_path,
                                     opts_ovl_topo_name,
                                     local_num_domains,
-                                    i, // local domain index
-                                    domain, // global domain id
+                                    local_domain_id,
+                                    global_domain_id,
                                     write_overlink,
                                     ovl_specset_names,
                                     local_type_domain_info);
@@ -9379,23 +9338,23 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
     {
         // write out each domain
         // writes are independent, so no baton here
-        for (int i = 0; i < local_num_domains; ++i)
+        for (int local_domain_id = 0; local_domain_id < local_num_domains; ++local_domain_id)
         {
-            const Node &dom = multi_dom.child(i);
-            uint64 domain = dom["state/domain_id"].to_uint64();
+            const Node &dom = multi_dom.child(local_domain_id);
+            const uint64 global_domain_id = dom["state/domain_id"].to_uint64();
 
             std::string output_file;
             if (write_overlink)
             {
                 output_file = conduit::utils::join_file_path(output_dir,
                                                 conduit_fmt::format("domain{:d}.silo",
-                                                                    domain));
+                                                                    global_domain_id));
             }
             else
             {
                 output_file = conduit::utils::join_file_path(output_dir,
                                                 conduit_fmt::format("domain_{:06d}.silo",
-                                                                    domain));
+                                                                    global_domain_id));
             }
 
             // properly support truncate vs non truncate
@@ -9416,16 +9375,26 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
             CONDUIT_ASSERT(dbfile.getSiloObject(),
                 "Error opening Silo file for writing: " << output_file);
 
-            std::string mesh_path = write_overlink ? "" : opts_out_mesh_name;
+            const std::string mesh_path = [write_overlink, global_domain_id]() -> std::string
+            {
+                if (write_overlink)
+                {
+                    return "";
+                }
+                else
+                {
+                    return conduit_fmt::format("domain_{:06d}", global_domain_id);
+                }
+            }();
 
-            // write to mesh name subpath
+            // write to subpath
             silo_mesh_write(dbfile.getSiloObject(),
                             dom,
                             mesh_path,
                             opts_ovl_topo_name,
                             local_num_domains,
-                            i, // local domain index
-                            domain, // global domain id
+                            local_domain_id,
+                            global_domain_id,
                             write_overlink,
                             ovl_specset_names,
                             local_type_domain_info);
@@ -9588,12 +9557,10 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
                             else
                             {
                                 file_name = conduit_fmt::format("file_{:06d}.silo", f);
-                                curr_path = conduit_fmt::format("domain_{:06d}/{}",
-                                                                domain_id,
-                                                                opts_out_mesh_name);
+                                curr_path = conduit_fmt::format("domain_{:06d}", domain_id);
                             }
 
-                            std::string output_file = conduit::utils::join_file_path(output_dir,
+                            const std::string output_file = conduit::utils::join_file_path(output_dir,
                                                                                      file_name);
 
                             try
@@ -10167,31 +10134,19 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
             // the root only case when you are doing overlink.
 
             global_file_namescheme = "";
-            if (1 == global_num_domains)
-            {
-                output_silo_path = opts_out_mesh_name + "/{}";
+            output_silo_path = "domain_{:06d}/{}";
 
-                // "|mesh/topo"
-                global_block_namescheme = namescheme_delimiter
-                                        + opts_out_mesh_name + "/{}";
-            }
-            else
-            {
-                output_silo_path = "domain_{:06d}/" + opts_out_mesh_name + "/{}";
-
-                // "|domain_%06d/mesh/topo|n"
-                global_block_namescheme = namescheme_delimiter
-                                        + "domain_%06d/"
-                                        + opts_out_mesh_name + "/{}"
-                                        + namescheme_delimiter + "n";
-            }
+            // "|domain_%06d/topo|n"
+            global_block_namescheme = namescheme_delimiter
+                                    + "domain_%06d/{}"
+                                    + namescheme_delimiter + "n";
 
             // generate part map (we only need domain for this case)
             output_partition_map["domain"].set(DataType::index_t(global_num_domains));
             index_t_array part_map_domain_vals = output_partition_map["domain"].value();
-            for (index_t i = 0; i < global_num_domains; i ++)
+            for (index_t global_dom_id = 0; global_dom_id < global_num_domains; global_dom_id ++)
             {
-                part_map_domain_vals[i] = i;
+                part_map_domain_vals[global_dom_id] = global_dom_id;
             }
         }
         else
@@ -10210,11 +10165,13 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
                 index_t_array part_map_file_vals   = output_partition_map["file"].value();
                 index_t_array part_map_domain_vals = output_partition_map["domain"].value();
 
-                for (index_t i = 0; i < global_num_domains; i ++)
+                for (index_t global_dom_id = 0; 
+                     global_dom_id < global_num_domains;
+                     global_dom_id ++)
                 {
                     // file id == domain id
-                    part_map_file_vals[i]   = i;
-                    part_map_domain_vals[i] = i;
+                    part_map_file_vals[global_dom_id]   = global_dom_id;
+                    part_map_domain_vals[global_dom_id] = global_dom_id;
                 }
 
                 if (write_overlink)
@@ -10231,17 +10188,18 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
                 }
                 else
                 {
-                    output_silo_path = utils::join_file_path(output_dir_base, "domain_{:06d}.silo") + ":"
-                                     + opts_out_mesh_name + "/{}";
+                    output_silo_path = utils::join_file_path(output_dir_base, "domain_{:06d}.silo")
+                                     + ":domain_{:06d}/{}";
 
                     // "|my_silo_dir.cycle_000000/domain%06d.silo|n"
                     global_file_namescheme = namescheme_delimiter
                                            + utils::join_file_path(output_dir_base, 
                                                                    "domain_%06d.silo")
                                            + namescheme_delimiter + "n";
-                    // "|mesh/topo"
+                    // "|domain%06d/topo|n"
                     global_block_namescheme = namescheme_delimiter
-                                            + opts_out_mesh_name + "/{}";
+                                            + "domain_%06d/{}"
+                                            + namescheme_delimiter + "n";
                 }
             }
             // m to n case
@@ -10264,19 +10222,17 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
                 }
                 else
                 {
-                    output_silo_path = utils::join_file_path(output_dir_base, "file_{:06d}.silo") + ":"
-                                     + "domain_{:06d}/"
-                                     + opts_out_mesh_name + "/{}";
+                    output_silo_path = utils::join_file_path(output_dir_base, "file_{:06d}.silo")
+                                     + ":domain_{:06d}/{}";
 
                     // "|my_silo_dir.cycle_000000/file_%06d.silo|#dom2filemap[n]"
                     global_file_namescheme = namescheme_delimiter
                                            + utils::join_file_path(output_dir_base, 
                                                                    "file_%06d.silo")
                                            + namescheme_delimiter + "#dom2filemap[n]";
-                    // "|domain_%06d/mesh/topo|n"
+                    // "|domain_%06d/topo|n"
                     global_block_namescheme = namescheme_delimiter
-                                            + "domain_%06d/"
-                                            + opts_out_mesh_name + "/{}"
+                                            + "domain_%06d/{}"
                                             + namescheme_delimiter + "n";
                 }
             }
@@ -10285,29 +10241,29 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
         /////////////////////////////
         // mesh partition map
         /////////////////////////////
-        // example of cases (for opts_out_mesh_name == "mesh"):
+        // example of cases
         // root only, single domain
-        // silo_path: "mesh/{}"
+        // silo_path: "domain_{:06d}/{}"
         //
         // root only, multi domain
-        // silo_path: "domain_{:06d}/mesh/{}"
+        // silo_path: "domain_{:06d}/{}"
         // partition_map:
         //   domain: [0, 1, 2, 3, 4 ]
         //
         // # domains == # files:
-        // silo_path: "out/domain_{:06d}.silo:mesh/{}"
+        // silo_path: "out/domain_{:06d}.silo:domain_{:06d}/{}"
         // partition_map:
         //   file:  [ 0, 1, 2, 3, 4 ]
         //   domain: [ 0, 1, 2, 3, 4 ]
         //
         // N domains to M files:
-        // silo_path: "out/file_{:06d}.silo:domain_{:06d}/mesh/{}"
+        // silo_path: "out/file_{:06d}.silo:domain_{:06d}/{}"
         // partition_map:
         //   file:  [ 0, 0, 1, 2, 2 ]
         //   domain: [ 0, 1, 2, 3, 4 ]
         //
         // N domains to M files (non trivial domain order):
-        // silo_path: "out/file_{:06d}.silo:domain_{:06d}/mesh/{}"
+        // silo_path: "out/file_{:06d}.silo:domain_{:06d}/{}"
         // partition_map:
         //    file:  [ 0, 0, 1, 2, 2 ]
         //    domain: [ 4, 0, 3, 2, 1 ]
@@ -10323,7 +10279,7 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
 
         if (output_partition_map.number_of_children() > 0 )
         {
-            bp_idx[opts_out_mesh_name]["state/partition_map"] = output_partition_map;
+            bp_idx["state/partition_map"] = output_partition_map;
         }
 
         Node root;
@@ -10376,21 +10332,18 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
         }
 
         write_multimeshes(dbfile.getSiloObject(),
-                          opts_out_mesh_name,
                           opts_ovl_topo_name,
                           root,
                           write_overlink,
                           opts_prefer_unified_types,
                           opts_nameschemes);
         write_multivars(dbfile.getSiloObject(),
-                        opts_out_mesh_name,
                         opts_ovl_topo_name,
                         root,
                         write_overlink,
                         opts_prefer_unified_types,
                         opts_nameschemes);
         write_multimats(dbfile.getSiloObject(),
-                        opts_out_mesh_name,
                         opts_ovl_topo_name,
                         root,
                         write_overlink,
@@ -10398,7 +10351,6 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
 
         const int num_specsets_written =
             write_multimatspecs(dbfile.getSiloObject(),
-                                opts_out_mesh_name,
                                 opts_ovl_topo_name,
                                 root,
                                 write_overlink,
@@ -10407,16 +10359,9 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
 
         if (write_overlink)
         {
-            write_num_species_sets(dbfile.getSiloObject(),
-                                   num_specsets_written);
-
-            write_var_attributes(dbfile.getSiloObject(),
-                                 opts_out_mesh_name,
-                                 root);
-
-            write_pad_dims(dbfile.getSiloObject(),
-                           opts_out_mesh_name,
-                           root);
+            write_num_species_sets(dbfile.getSiloObject(), num_specsets_written);
+            write_var_attributes(dbfile.getSiloObject(), root);
+            write_pad_dims(dbfile.getSiloObject(), root);
         }
 
         // only if we are doing nameschemes and we are in the 
@@ -10426,7 +10371,7 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
             global_num_domains != num_files)
         {
             write_dom2filemap(dbfile.getSiloObject(),
-                              root["blueprint_index"][opts_out_mesh_name]["state"]["partition_map"]);
+                              root["blueprint_index"]["state"]["partition_map"]);
         }
     }
 
@@ -10510,8 +10455,6 @@ void CONDUIT_RELAY_API save_mesh(const Node &mesh,
 ///            "default"   ==> "root"
 ///            if overlink, this parameter is unused.
 ///
-///      mesh_name:  (used if present, default ==> "mesh")
-///
 ///      ovl_topo_name: (used if present, default ==> "")
 ///
 ///      nameschemes: "default", "yes", "no"
@@ -10524,7 +10467,9 @@ void CONDUIT_RELAY_API save_mesh(const Node &mesh,
 ///            always write the entire array.
 ///
 ///      compression:  silo compression options string
-///            If present, this temporarily overrides
+///            If present this string is passed to Silo's DBSetCompression
+///            method before write, and prior compression are restored after
+///            write. If present, this temporarily overrides
 ///            the Silo compression option for this write and restores the
 ///            previous value before returning.
 ///
@@ -10541,16 +10486,11 @@ void CONDUIT_RELAY_API save_mesh(const Node &mesh,
 /// Note:
 ///  In the non-overlink case...
 ///   1) We have made the choice to output ALL topologies as multimeshes.
-///   2) We prepend the provided mesh_name to each of these topo names. We do
-///      this to avoid a name collision in the root only + single domain case.
-///      We do this across all cases for the sake of consistency. We also use
-///      the mesh_name as the name of the silo directory within each silo file
-///      where data is stored.
+///   2) If the topologies disagree on domains, we may run into trouble
 ///   3) ovl_topo_name is ignored if provided.
 ///  In the overlink case...
 ///   1) We have made the choice to output only ONE topology as a multimesh.
-///   2) mesh_name is ignored if provided and changed to "MMESH"
-///   3) ovl_topo_name is the name of the topo we are outputting. If it is not
+///   2) ovl_topo_name is the name of the topo we are outputting. If it is not
 ///      provided, we choose the first topology in the blueprint.
 //-----------------------------------------------------------------------------
 void CONDUIT_RELAY_API save_mesh(const Node &mesh,
