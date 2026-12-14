@@ -87,8 +87,6 @@ void CONDUIT_RELAY_API write_mesh(const conduit::Node &mesh,
 ///            "default"   ==> "root"
 ///            if overlink, this parameter is unused.
 ///
-///      mesh_name:  (used if present, default ==> "mesh")
-///
 ///      ovl_topo_name: (used if present, default ==> "")
 ///
 ///      nameschemes: "default", "yes", "no"
@@ -100,34 +98,31 @@ void CONDUIT_RELAY_API write_mesh(const conduit::Node &mesh,
 ///            of types. "yes" will prefer this if possible, "no" will 
 ///            always write the entire array.
 ///
-///      number_of_files:  {# of files}
-///            when "multi_file" or "overlink":
-///                 <= 0, use # of files == # of domains
-///                  > 0, # of files == number_of_files
+///      compression:  silo compression options string
+///            If present this string is passed to Silo's DBSetCompression
+///            method before write, and prior compression are restored after
+///            write. If present, this temporarily overrides
+///            the Silo compression option for this write and restores the
+///            previous value before returning.
 ///
 ///      verbose: "yes", "no"
 ///            "no" suppresses informational messages from the Silo mesh writer.
 ///            If present, this temporarily overrides the Silo verbose option
 ///            for this write and restores the previous value before returning.
 ///
-///      compression: silo compression options string
-///            If present, this temporarily overrides
-///            the Silo compression option for this write and restores the
-///            previous value before returning.
+///      number_of_files:  {# of files}
+///            when "multi_file" or "overlink":
+///                 <= 0, use # of files == # of domains
+///                  > 0, # of files == number_of_files
 ///
 /// Note:
 ///  In the non-overlink case...
 ///   1) We have made the choice to output ALL topologies as multimeshes.
-///   2) We prepend the provided mesh_name to each of these topo names. We do
-///      this to avoid a name collision in the root only + single domain case.
-///      We do this across all cases for the sake of consistency. We also use
-///      the mesh_name as the name of the silo directory within each silo file
-///      where data is stored.
+///   2) If the topologies disagree on domains, we may run into trouble
 ///   3) ovl_topo_name is ignored if provided.
 ///  In the overlink case...
 ///   1) We have made the choice to output only ONE topology as a multimesh.
-///   2) mesh_name is ignored if provided and changed to "MMESH"
-///   3) ovl_topo_name is the name of the topo we are outputting. If it is not
+///   2) ovl_topo_name is the name of the topo we are outputting. If it is not
 ///      provided, we choose the first topology in the blueprint.
 ///
 //-----------------------------------------------------------------------------
@@ -172,8 +167,6 @@ void CONDUIT_RELAY_API save_mesh(const conduit::Node &mesh,
 ///            "default"   ==> "root"
 ///            if overlink, this parameter is unused.
 ///
-///      mesh_name:  (used if present, default ==> "mesh")
-///
 ///      ovl_topo_name: (used if present, default ==> "")
 ///
 ///      nameschemes: "default", "yes", "no"
@@ -185,34 +178,31 @@ void CONDUIT_RELAY_API save_mesh(const conduit::Node &mesh,
 ///            of types. "yes" will prefer this if possible, "no" will 
 ///            always write the entire array.
 ///
-///      number_of_files:  {# of files}
-///            when "multi_file" or "overlink":
-///                 <= 0, use # of files ==> # of domains
-///                  > 0, # of files ==> number_of_files
+///      compression:  silo compression options string
+///            If present this string is passed to Silo's DBSetCompression
+///            method before write, and prior compression are restored after
+///            write. If present, this temporarily overrides
+///            the Silo compression option for this write and restores the
+///            previous value before returning.
 ///
 ///      verbose: "yes", "no"
 ///            "no" suppresses informational messages from the Silo mesh writer.
 ///            If present, this temporarily overrides the Silo verbose option
 ///            for this write and restores the previous value before returning.
 ///
-///      compression: silo compression options string
-///            If present, this temporarily overrides
-///            the Silo compression option for this write and restores the
-///            previous value before returning.
+///      number_of_files:  {# of files}
+///            when "multi_file" or "overlink":
+///                 <= 0, use # of files == # of domains
+///                  > 0, # of files == number_of_files
 ///
 /// Note:
 ///  In the non-overlink case...
 ///   1) We have made the choice to output ALL topologies as multimeshes.
-///   2) We prepend the provided mesh_name to each of these topo names. We do
-///      this to avoid a name collision in the root only + single domain case.
-///      We do this across all cases for the sake of consistency. We also use
-///      the mesh_name as the name of the silo directory within each silo file
-///      where data is stored.
+///   2) If the topologies disagree on domains, we may run into trouble
 ///   3) ovl_topo_name is ignored if provided.
 ///  In the overlink case...
-///   1) We have made the choice to output only one topology as a multimesh.
-///   2) mesh_name is ignored if provided and changed to "MMESH"
-///   3) ovl_topo_name is the name of the topo we are outputting. If it is not
+///   1) We have made the choice to output only ONE topology as a multimesh.
+///   2) ovl_topo_name is the name of the topo we are outputting. If it is not
 ///      provided, we choose the first topology in the blueprint.
 ///
 //-----------------------------------------------------------------------------
