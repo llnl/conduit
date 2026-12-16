@@ -9148,7 +9148,7 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
         num_files = global_num_domains;
     }
 
-    index_t root_file_writer = 0;
+    int root_file_writer = 0;
     if(local_num_domains == 0)
     {
         root_file_writer = -1;
@@ -9161,22 +9161,18 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
 
     if(root_file_writer == -1)
     {
-        // this should not happen. global doms is already 0
-        CONDUIT_WARN("Relay: there are no domains to write out");
+        CONDUIT_ERROR("Relay: expected at least one rank with domains to write.");
     }
 
     // generate the bp index - we need it before writing anything to silo
     Node bp_idx;
 #ifdef CONDUIT_RELAY_IO_MPI_ENABLED
     // Collective call: all ranks must enter, including ranks with no domains.
-    if(root_file_writer != -1)
-    {
-        ::conduit::blueprint::mpi::mesh::generate_index(multi_dom,
-                                                        opts_out_mesh_name,
-                                                        bp_idx[opts_out_mesh_name],
-                                                        root_file_writer,
-                                                        mpi_comm);
-    }
+    ::conduit::blueprint::mpi::mesh::generate_index(multi_dom,
+                                                    opts_out_mesh_name,
+                                                    bp_idx[opts_out_mesh_name],
+                                                    root_file_writer,
+                                                    mpi_comm);
 #else
     if(local_num_domains > 0)
     {

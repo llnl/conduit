@@ -81,7 +81,7 @@ namespace io
 
 #ifdef CONDUIT_RELAY_IO_MPI_ENABLED
 //-----------------------------------------------------------------------------
-index_t
+int
 find_root_file_writer(index_t local_num_domains, MPI_Comm comm)
 {
     const int par_size = relay::mpi::size(comm);
@@ -92,7 +92,7 @@ find_root_file_writer(index_t local_num_domains, MPI_Comm comm)
 
     relay::mpi::min_all_reduce(n_local, n_global, comm);
 
-    const index_t root_file_writer = n_global.to_index_t();
+    const int root_file_writer = n_global.to_int();
     if (root_file_writer == par_size)
     {
         return -1;
@@ -1612,7 +1612,7 @@ void write_mesh(const Node &mesh,
         }
     }
 
-    index_t root_file_writer = 0;
+    int root_file_writer = 0;
     if(local_num_domains == 0)
     {
         root_file_writer = -1;
@@ -1624,22 +1624,18 @@ void write_mesh(const Node &mesh,
 
     if(root_file_writer == -1)
     {
-        // this should not happen. global doms is already 0
-        CONDUIT_WARN("Relay: there are no domains to write out");
+        CONDUIT_ERROR("Relay: expected at least one rank with domains to write.");
     }
 
     // generate the bp index
     Node bp_idx;
 #ifdef CONDUIT_RELAY_IO_MPI_ENABLED
     // Collective call: all ranks must enter, including ranks with no domains.
-    if(root_file_writer != -1)
-    {
-        ::conduit::blueprint::mpi::mesh::generate_index(multi_dom,
-                                                        opts_mesh_name,
-                                                        bp_idx[opts_mesh_name],
-                                                        root_file_writer,
-                                                        mpi_comm);
-    }
+    ::conduit::blueprint::mpi::mesh::generate_index(multi_dom,
+                                                    opts_mesh_name,
+                                                    bp_idx[opts_mesh_name],
+                                                    root_file_writer,
+                                                    mpi_comm);
 #else
     if(local_num_domains > 0)
     {
