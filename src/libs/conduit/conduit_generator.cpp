@@ -117,9 +117,9 @@ public:
     // converts c-string to double
     static double string_to_double(const char *txt_value);
     // converts c-string to long long
-    static long long int string_to_long(const char *txt_value);
+    static long long int string_to_long_long(const char *txt_value);
     // converts c-string to unsigned long long
-    static unsigned long long int string_to_unsigned_long(const char *txt_value);
+    static unsigned long long int string_to_unsigned_long_long(const char *txt_value);
 
     static index_t parse_leaf_dtype_name(const std::string &dtype_name);
 
@@ -433,7 +433,7 @@ Generator::Parser::string_to_double(const char *txt_value)
 
 //---------------------------------------------------------------------------//
 long long int
-Generator::Parser::string_to_long(const char *txt_value)
+Generator::Parser::string_to_long_long(const char *txt_value)
 {
     char *val_end = NULL;
     return strtoll(txt_value,&val_end,10);
@@ -441,7 +441,7 @@ Generator::Parser::string_to_long(const char *txt_value)
 
 //---------------------------------------------------------------------------//
 unsigned long long int
-Generator::Parser::string_to_unsigned_long(const char *txt_value)
+Generator::Parser::string_to_unsigned_long_long(const char *txt_value)
 {
     char *val_end = NULL;
     return strtoull(txt_value,&val_end,10);
@@ -2020,14 +2020,14 @@ Generator::Parser::YAML::check_yaml_is_int(const yaml_node_t *yaml_node)
 long
 Generator::Parser::YAML::get_yaml_long(const yaml_node_t *yaml_node)
 {
-    return string_to_long(get_yaml_string(yaml_node));
+    return string_to_long_long(get_yaml_string(yaml_node));
 }
 
 //---------------------------------------------------------------------------//
 unsigned long
 Generator::Parser::YAML::get_yaml_unsigned_long(const yaml_node_t *yaml_node)
 {
-    return string_to_unsigned_long(get_yaml_string(yaml_node));
+    return string_to_unsigned_long_long(get_yaml_string(yaml_node));
 }
 
 //---------------------------------------------------------------------------//
@@ -2272,11 +2272,11 @@ Generator::Parser::YAML::parse_yaml_array(yaml_document_t *yaml_doc,
         const char *yaml_value_str = get_yaml_string(yaml_child);
         if (std::is_same<T, int64>::value)
         {
-            res[cld_idx] = (T) string_to_long(yaml_value_str);
+            res[cld_idx] = (T) string_to_long_long(yaml_value_str);
         }
         else if (std::is_same<T, uint64>::value)
         {
-            res[cld_idx] = (T) string_to_unsigned_long(yaml_value_str);
+            res[cld_idx] = (T) string_to_unsigned_long_long(yaml_value_str);
         }
         else // b/c of our static assertion at the beginning we can assume float64
         {
@@ -2306,11 +2306,11 @@ Generator::Parser::YAML::parse_yaml_array(yaml_document_t *yaml_doc,
         const char *yaml_value_str = get_yaml_string(yaml_child);
         if (std::is_same<T, int64>::value)
         {
-            res[cld_idx] = (T) string_to_long(yaml_value_str);
+            res[cld_idx] = (T) string_to_long_long(yaml_value_str);
         }
         else if (std::is_same<T, uint64>::value)
         {
-            res[cld_idx] = (T) string_to_unsigned_long(yaml_value_str);
+            res[cld_idx] = (T) string_to_unsigned_long_long(yaml_value_str);
         }
         else // b/c of our static assertion at the beginning we can assume float64
         {
@@ -2345,7 +2345,7 @@ Generator::Parser::YAML::check_homogenous_yaml_numeric_sequence(const Node &node
             // check for integers, then widen to floats
             index_t child_dtype_id = yaml_leaf_to_numeric_dtype(get_yaml_string(yaml_child));
             has_negative |= child_dtype_id == DataType::INT64_ID &&
-                            string_to_long(get_yaml_string(yaml_child)) < 0;
+                            string_to_long_long(get_yaml_string(yaml_child)) < 0;
             if (child_dtype_id == DataType::EMPTY_ID)
             {
                 ok = false;
@@ -2401,29 +2401,29 @@ Generator::Parser::YAML::parse_inline_leaf(const char *yaml_txt,
         {
             // signed ints
             case DataType::INT8_ID:
-                node.set(static_cast<int8>(string_to_long(yaml_txt)));
+                node.set(static_cast<int8>(string_to_long_long(yaml_txt)));
                 break;
             case DataType::INT16_ID:
-                node.set(static_cast<int16>(string_to_long(yaml_txt)));
+                node.set(static_cast<int16>(string_to_long_long(yaml_txt)));
                 break;
             case DataType::INT32_ID:
-                node.set(static_cast<int32>(string_to_long(yaml_txt)));
+                node.set(static_cast<int32>(string_to_long_long(yaml_txt)));
                 break;
             case DataType::INT64_ID:
-                node.set(static_cast<int64>(string_to_long(yaml_txt)));
+                node.set(static_cast<int64>(string_to_long_long(yaml_txt)));
                 break;
             // unsigned ints
             case DataType::UINT8_ID:
-                node.set(static_cast<uint8>(string_to_unsigned_long(yaml_txt)));
+                node.set(static_cast<uint8>(string_to_unsigned_long_long(yaml_txt)));
                 break;
             case DataType::UINT16_ID:
-                node.set(static_cast<uint16>(string_to_unsigned_long(yaml_txt)));
+                node.set(static_cast<uint16>(string_to_unsigned_long_long(yaml_txt)));
                 break;
             case DataType::UINT32_ID:
-                node.set(static_cast<uint32>(string_to_unsigned_long(yaml_txt)));
+                node.set(static_cast<uint32>(string_to_unsigned_long_long(yaml_txt)));
                 break;
             case DataType::UINT64_ID:
-                node.set(static_cast<uint64>(string_to_unsigned_long(yaml_txt)));
+                node.set(static_cast<uint64>(string_to_unsigned_long_long(yaml_txt)));
                 break;
             //floats
             case DataType::FLOAT32_ID:
@@ -2476,11 +2476,11 @@ Generator::Parser::YAML::parse_yaml_inline_leaf(const char *yaml_txt,
     index_t dtype_id = yaml_leaf_to_numeric_dtype(yaml_txt);
     if (dtype_id == DataType::INT64_ID)
     {
-        node.set(static_cast<int64>(string_to_long(yaml_txt)));
+        node.set(static_cast<int64>(string_to_long_long(yaml_txt)));
     }
     else if (dtype_id == DataType::UINT64_ID)
     {
-        node.set(static_cast<uint64>(string_to_unsigned_long(yaml_txt)));
+        node.set(static_cast<uint64>(string_to_unsigned_long_long(yaml_txt)));
     }
     else if (dtype_id == DataType::FLOAT64_ID)
     {
