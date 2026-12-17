@@ -50,6 +50,24 @@ TEST(conduit_json_sanitize, sanitize_quoteless)
 }
 
 //-----------------------------------------------------------------------------
+TEST(conduit_json_sanitize, sanitize_escaped_backslashes)
+{
+    // an escaped backslash before a closing quote ends the string,
+    // the rest of the json must be left as is
+    std::string t1_in  = "{\"a\": \"C:\\\\\", \"b\": \"http://h/p\", \"c\": 1}";
+    EXPECT_EQ(utils::json_sanitize(t1_in),t1_in);
+
+    // escaped quotes don't end a string
+    std::string t2_in  = "{\"a\": \"x \\\" y // z\", \"b\": \"w\"}";
+    EXPECT_EQ(utils::json_sanitize(t2_in),t2_in);
+
+    // quoteless ids and comments are still handled after such strings
+    std::string t3_in  = "{\"a\": \"\\\\\", b: uint32} // comment";
+    std::string t3_out = "{\"a\": \"\\\\\", \"b\": \"uint32\"} ";
+    EXPECT_EQ(utils::json_sanitize(t3_in),t3_out);
+}
+
+//-----------------------------------------------------------------------------
 TEST(conduit_json_sanitize, simple_quoteless_schema)
 {
     uint32   a_val  = 10;
