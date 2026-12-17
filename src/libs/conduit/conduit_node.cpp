@@ -14177,9 +14177,16 @@ Node::to_yaml_generic(std::ostream &os,
     os.precision(15);
     if(dtype().id() == DataType::OBJECT_ID)
     {
-        os << eoe;
-
         size_t nchildren = m_children.size();
+        if(nchildren == 0)
+        {
+            os << "{}";
+        }
+        else
+        {
+            os << eoe;
+        }
+
         for(size_t i=0; i <  nchildren;i++)
         {
             utils::indent(os,indent,depth,pad);
@@ -14205,8 +14212,16 @@ Node::to_yaml_generic(std::ostream &os,
     }
     else if(dtype().id() == DataType::LIST_ID)
     {
-        os << eoe;
         size_t nchildren = m_children.size();
+        if(nchildren == 0)
+        {
+            os << "[]";
+        }
+        else
+        {
+            os << eoe;
+        }
+
         for(size_t i=0; i < nchildren;i++)
         {
             utils::indent(os,indent,depth,pad);
@@ -18397,6 +18412,85 @@ Node::find_first_data_ptr() const
 }
 
 //---------------------------------------------------------------------------//
+// Helper for the relaxint option of Node::diff and Node::diff_compatible:
+// compares two integer leaves of different types element by element.
+// Returns true if they differ. With compatible == true, t_node may have
+// fewer elements than o_node (diff_compatible semantics).
+//---------------------------------------------------------------------------//
+static bool
+diff_relaxed_integer_leaves(const Node &t_node,
+                            const Node &o_node,
+                            bool compatible,
+                            Node &info,
+                            const std::string &protocol)
+{
+    const index_t t_nelems = t_node.dtype().number_of_elements();
+    const index_t o_nelems = o_node.dtype().number_of_elements();
+
+    if( (compatible && t_nelems > o_nelems) ||
+        (!compatible && t_nelems != o_nelems) )
+    {
+        std::ostringstream oss;
+        oss << "data length mismatch ("
+            << t_nelems
+            << " vs "
+            << o_nelems
+            << ")";
+        log::error(info, protocol, oss.str());
+        return true;
+    }
+
+    const bool t_signed = t_node.dtype().is_signed_integer();
+    const bool o_signed = o_node.dtype().is_signed_integer();
+
+    const int64_accessor  t_ivals = t_node.as_int64_accessor();
+    const uint64_accessor t_uvals = t_node.as_uint64_accessor();
+    const int64_accessor  o_ivals = o_node.as_int64_accessor();
+    const uint64_accessor o_uvals = o_node.as_uint64_accessor();
+
+    for(index_t i = 0; i < t_nelems; i++)
+    {
+        bool same;
+        if(t_signed && o_signed)
+        {
+            same = t_ivals[i] == o_ivals[i];
+        }
+        else if(!t_signed && !o_signed)
+        {
+            same = t_uvals[i] == o_uvals[i];
+        }
+        else if(t_signed)
+        {
+            same = t_ivals[i] >= 0 && t_uvals[i] == o_uvals[i];
+        }
+        else
+        {
+            same = o_ivals[i] >= 0 && t_uvals[i] == o_uvals[i];
+        }
+
+        if(!same)
+        {
+            std::ostringstream oss;
+            oss << "data item mismatch at index " << i << " (";
+            if(t_signed)
+                oss << t_ivals[i];
+            else
+                oss << t_uvals[i];
+            oss << " vs ";
+            if(o_signed)
+                oss << o_ivals[i];
+            else
+                oss << o_uvals[i];
+            oss << ")";
+            log::error(info, protocol, oss.str());
+            return true;
+        }
+    }
+
+    return false;
+}
+
+//---------------------------------------------------------------------------//
 bool
 Node::diff(const Node &n, Node &info, const float64 epsilon, bool relaxint) const
 {
@@ -18410,22 +18504,14 @@ Node::diff(const Node &n, Node &info, const float64 epsilon, bool relaxint) cons
     if(t_dtid != n_dtid)
     {
         // We ought to be able to compare integers of different sizes.
-        if(relaxint)
+        if(relaxint && dtype().is_integer() && n.dtype().is_integer())
         {
-            if(dtype().is_signed_integer() && n.dtype().is_signed_integer())
-                res = to_int64() != n.to_int64();
-            else if(dtype().is_unsigned_integer() && n.dtype().is_unsigned_integer())
-                res = to_uint64() != n.to_uint64();
-            else if(dtype().is_integer() && n.dtype().is_integer())
-                res = to_int64() != n.to_int64();
-            else
-                res = true;
+            // compare the values of integer leaves of different types
+            res = diff_relaxed_integer_leaves(*this, n, false, info, protocol);
         }
         else
-            res = true;
-
-        if(res)
         {
+            res = true;
             std::ostringstream oss;
             oss << "data type mismatch ("
                 << dtype().name()
@@ -18598,22 +18684,14 @@ Node::diff_compatible(const Node &n, Node &info, const float64 epsilon,
     if(t_dtid != n_dtid)
     {
         // We ought to be able to compare integers of different sizes.
-        if(relaxint)
+        if(relaxint && dtype().is_integer() && n.dtype().is_integer())
         {
-            if(dtype().is_signed_integer() && n.dtype().is_signed_integer())
-                res = to_int64() != n.to_int64();
-            else if(dtype().is_unsigned_integer() && n.dtype().is_unsigned_integer())
-                res = to_uint64() != n.to_uint64();
-            else if(dtype().is_integer() && n.dtype().is_integer())
-                res = to_int64() != n.to_int64();
-            else
-                res = true;
+            // compare the values of integer leaves of different types
+            res = diff_relaxed_integer_leaves(*this, n, true, info, protocol);
         }
         else
-            res = true;
-
-        if(res)
         {
+            res = true;
             std::ostringstream oss;
             oss << "data type incompatibility ("
                 << dtype().name()
