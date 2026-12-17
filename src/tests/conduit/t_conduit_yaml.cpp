@@ -371,10 +371,8 @@ TEST(conduit_yaml, check_childless_object)
     
     nparse.print_detailed();
 
-    // we can recover that this was an object from JSON, but 
-    // we simply can't recover from yaml
     EXPECT_EQ(nparse["path/to/empty"].dtype().id(),
-              DataType::EMPTY_ID);
+              DataType::OBJECT_ID);
 }
 
 
@@ -393,11 +391,34 @@ TEST(conduit_yaml, check_childless_list)
     CONDUIT_INFO("yaml:(output)");
     nparse.print();
 
-    // we can recover that this was a list from JSON, but 
-    // we simply can't recover from yaml
     EXPECT_EQ(nparse["path/to/empty"].dtype().id(),
-               DataType::EMPTY_ID);
+               DataType::LIST_ID);
 
+}
+
+
+//-----------------------------------------------------------------------------
+TEST(conduit_yaml, empty_containers)
+{
+    const std::string inputs[] = {
+        "{}",
+        "[]",
+        "{\"config\": {}, \"items\": [], \"nested\": [{}, [], 7], \"value\": 7}"
+    };
+
+    for(const std::string &input : inputs)
+    {
+        SCOPED_TRACE(input);
+        Node expected, parsed, roundtrip, info;
+        expected.parse(input, "json");
+
+        // JSON flow collections are also valid YAML.
+        parsed.parse(input, "yaml");
+        EXPECT_FALSE(expected.diff(parsed, info)) << info.to_yaml();
+
+        EXPECT_NO_THROW(roundtrip.parse(expected.to_yaml(), "yaml"));
+        EXPECT_FALSE(expected.diff(roundtrip, info)) << info.to_yaml();
+    }
 }
 
 
