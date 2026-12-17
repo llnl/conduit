@@ -9,7 +9,9 @@
 //-----------------------------------------------------------------------------
 
 #include "conduit_relay.hpp"
+#include <algorithm>
 #include <iostream>
+#include <random>
 #include "gtest/gtest.h"
 
 using namespace conduit;
@@ -92,6 +94,37 @@ TEST(conduit_relay_io_basic, json)
     EXPECT_EQ(n_load["a"].as_uint32(), a_val);
     EXPECT_EQ(n_load["b"].as_uint32(), b_val);
     EXPECT_EQ(n_load["c"].as_uint32(), c_val);
+}
+
+TEST(conduit_relay_io_basic, json_roundtrip)
+{
+    static const struct Test_Case { ::std::string child_name; ::std::string value; } test_cases[] {
+      {"pI76<8\\gCkl2bA8OjS&/a[m0j!&U28@US$_0+.r4",  "\\\\//"},
+      {"\001\b\f\n\t\r'\007", "\001\002\b\f\n\t\r'\007"}, // mostly control characters (unprintable ASCII)
+      {u8"Cyrillic (Привет)", u8"Latin accented (é)"}, // UTF-8 using 2-byte sequences
+      {u8"CJK (日本語)", u8"Euro sign (€)"}, // UTF-8 using 3-byte sequences
+      {u8"Emoji (🚀)", u8"Emoji (🚀)" }      // UTF-8 using 4-byte sequences
+    };
+    for (const auto &test_case : test_cases) {
+        for (const ::std::string protocol: {"json", "conduit_json"}) {
+            const ::std::string filename("conduit_json_test.json");
+            ::conduit::Node foo;
+            ::conduit::Node &child(foo.add_child(test_case.child_name));
+            child = test_case.value; // two backslashes followed by two forward slashes
+            ::conduit::relay::io::save(foo, filename, protocol);
+            ::conduit::Node read;
+            EXPECT_NO_THROW(::conduit::relay::io::load(filename, protocol, read));
+            EXPECT_EQ(read.number_of_children(), 1);
+            if (read.number_of_children() >= 1) {
+              EXPECT_EQ(read.child_names().front(), test_case.child_name);
+            }
+            EXPECT_TRUE(read.has_child(test_case.child_name));
+            if (read.has_child(test_case.child_name)) {
+              ::conduit::Node &read_child(read.child(test_case.child_name));
+              EXPECT_EQ(read_child.as_string(), test_case.value);
+            }
+        }
+    }
 }
 
 

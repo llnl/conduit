@@ -1321,6 +1321,7 @@ std::string
 escape_special_chars(const std::string &input)
 {
     std::string res;
+    res.reserve(input.size());
     for(size_t i = 0; i < input.size(); ++i)
     {
         char val = input[i];
@@ -1368,12 +1369,52 @@ escape_special_chars(const std::string &input)
 
             default:
             {
-                res += val;
+                if ((val >= '\000') && (val < ' ')) {
+                    res += "\\u";
+                    res += conduit_fmt::format("{:04x}", val);
+                }
+                else {
+                    res += val;
+                }
             }
         }
     }
 
     return res;
+}
+
+namespace {
+//-----------------------------------------------------------------------------
+inline bool
+is_hex_digit(const char ch)
+{
+  return ((ch >= '0') && (ch <= '9')) || ((ch >= 'a') && (ch <= 'f'))  || ((ch >= 'A') && (ch <= 'F'));
+}
+
+::std::string
+codepoint_to_utf8(long cp) {
+   std::string out;
+    if (cp < 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+        throw std::invalid_argument("Invalid Unicode code point");
+    }
+
+    if (cp <= 0x7F) {
+        out.push_back(static_cast<char>(cp));
+    } else if (cp <= 0x7FF) {
+        out.push_back(static_cast<char>(0xC0 | (cp >> 6)));
+        out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+    } else if (cp <= 0xFFFF) {
+        out.push_back(static_cast<char>(0xE0 | (cp >> 12)));
+        out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+    } else {
+        out.push_back(static_cast<char>(0xF0 | (cp >> 18)));
+        out.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+    }
+    return out;
+}
 }
 
 //-----------------------------------------------------------------------------
@@ -1382,6 +1423,7 @@ unescape_special_chars(const std::string &input)
 {
     std::string res;
     size_t input_size = input.size();
+    res.reserve(input_size);
     for(size_t i = 0; i < input_size; ++i)
     {
         // check for escape char
@@ -1443,7 +1485,20 @@ unescape_special_chars(const std::string &input)
                     i++;
                     break;
                 }
-                // \uFFFF & unknown escape strings
+                case 'u':
+                {
+                  if (i < (input_size - 5) && ::std::all_of(&input[i+2], &input[i+6], is_hex_digit)) {
+                    long hex_value(::std::stol(::std::string(&input[i+2],&input[i+6]), nullptr, 16));
+                    res += codepoint_to_utf8(hex_value);
+                    i += 5;
+                  }
+                  else {
+                    // simply emit
+                    res += val;
+                  }
+                  break;
+                }
+                // unknown escape strings
                 default:
                 {
                     // simply emit

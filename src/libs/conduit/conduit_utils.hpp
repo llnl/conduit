@@ -477,12 +477,10 @@ namespace utils
 ///    \b (backspace)
 ///    \f (form feed)
 ///    \r (carriage return)
+///    \u (for hex escapes: \uFFFF 4 hex digits after \u)
 ///
 /// Special chars that are not escaped, but are unescaped:
 ///    / (forward slash)
-///
-/// Special chars that are not escaped or unescaped:
-///    \u (for hex escapes: \uFFFF)
 ///
 //-----------------------------------------------------------------------------
     std::string CONDUIT_API escape_special_chars(const std::string &input);
