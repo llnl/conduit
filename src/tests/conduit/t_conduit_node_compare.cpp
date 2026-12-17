@@ -182,6 +182,174 @@ TEST(conduit_node_compare, compare_leaf_numeric)
         }
     }
 }
+//-----------------------------------------------------------------------------
+TEST(conduit_node_compare, compare_leaf_relaxint_arrays)
+{
+    const float64 eps = CONDUIT_EPSILON;
+    Node info;
+
+    Node i32;
+    i32.set(std::vector<int32>{0, 1, 2, 3});
+
+    // same values, different integer types
+    Node i64_same;
+    i64_same.set(std::vector<int64>{0, 1, 2, 3});
+    EXPECT_FALSE(i32.diff(i64_same, info, eps, true));
+    EXPECT_FALSE(i64_same.diff(i32, info, eps, true));
+    EXPECT_FALSE(i32.diff_compatible(i64_same, info, eps, true));
+    EXPECT_FALSE(i64_same.diff_compatible(i32, info, eps, true));
+    // without relaxint the types must match
+    EXPECT_TRUE(i32.diff(i64_same, info));
+    EXPECT_TRUE(i32.diff_compatible(i64_same, info));
+
+    // values differ after the first element
+    Node i64_vals;
+    i64_vals.set(std::vector<int64>{0, 7, 2, 9});
+    EXPECT_TRUE(i32.diff(i64_vals, info, eps, true));
+    EXPECT_TRUE(i64_vals.diff(i32, info, eps, true));
+    EXPECT_TRUE(i32.diff_compatible(i64_vals, info, eps, true));
+    EXPECT_TRUE(i64_vals.diff_compatible(i32, info, eps, true));
+
+    // different lengths
+    Node i64_short;
+    i64_short.set(std::vector<int64>{0, 1, 2});
+    EXPECT_TRUE(i32.diff(i64_short, info, eps, true));
+    EXPECT_TRUE(i64_short.diff(i32, info, eps, true));
+    // diff_compatible: the shorter array only needs to be a prefix
+    EXPECT_TRUE(i32.diff_compatible(i64_short, info, eps, true));
+    EXPECT_FALSE(i64_short.diff_compatible(i32, info, eps, true));
+
+    // unsigned vs unsigned
+    Node u8, u64_same, u64_diff;
+    u8.set(std::vector<uint8>{1, 2, 255});
+    u64_same.set(std::vector<uint64>{1, 2, 255});
+    u64_diff.set(std::vector<uint64>{1, 2, 256});
+    EXPECT_FALSE(u8.diff(u64_same, info, eps, true));
+    EXPECT_TRUE(u8.diff(u64_diff, info, eps, true));
+
+    // signed vs unsigned
+    Node s16, u32;
+    s16.set(std::vector<int16>{1, 2, 3});
+    u32.set(std::vector<uint32>{1, 2, 3});
+    EXPECT_FALSE(s16.diff(u32, info, eps, true));
+    EXPECT_FALSE(u32.diff(s16, info, eps, true));
+
+    Node s16_neg, u32_max;
+    s16_neg.set(std::vector<int16>{1, 2, -1});
+    u32_max.set(std::vector<uint32>{1, 2, 0xFFFFFFFF});
+    EXPECT_TRUE(s16_neg.diff(u32_max, info, eps, true));
+    EXPECT_TRUE(u32_max.diff(s16_neg, info, eps, true));
+
+    // relaxint does not relax integer vs floating point
+    Node f64;
+    f64.set(std::vector<float64>{1.0, 2.0, 3.0});
+    EXPECT_TRUE(s16.diff(f64, info, eps, true));
+
+    // inside a tree
+    Node a, b, c;
+    a["conn"].set(std::vector<int32>{0, 1, 2, 3});
+    b["conn"].set(std::vector<int64>{0, 1, 2, 4});
+    c["conn"].set(std::vector<int64>{0, 1, 2, 3});
+    EXPECT_TRUE(a.diff(b, info, eps, true));
+    EXPECT_FALSE(a.diff(c, info, eps, true));
+}
+
+//-----------------------------------------------------------------------------
+TEST(conduit_node_compare, compare_leaf_relaxint_scalars)
+{
+    const float64 eps = CONDUIT_EPSILON;
+    Node info;
+
+    // signed vs signed, different widths
+    Node i8, i64_same, i64_diff;
+    i8.set((int8)-5);
+    i64_same.set((int64)-5);
+    i64_diff.set((int64)-6);
+    EXPECT_FALSE(i8.diff(i64_same, info, eps, true));
+    EXPECT_FALSE(i64_same.diff(i8, info, eps, true));
+    EXPECT_FALSE(i8.diff_compatible(i64_same, info, eps, true));
+    EXPECT_FALSE(i64_same.diff_compatible(i8, info, eps, true));
+    EXPECT_TRUE(i8.diff(i64_diff, info, eps, true));
+    EXPECT_TRUE(i64_diff.diff(i8, info, eps, true));
+    EXPECT_TRUE(i8.diff_compatible(i64_diff, info, eps, true));
+    EXPECT_TRUE(i64_diff.diff_compatible(i8, info, eps, true));
+    // without relaxint the types must match
+    EXPECT_TRUE(i8.diff(i64_same, info));
+    EXPECT_TRUE(i8.diff(i64_same, info, eps, false));
+    EXPECT_TRUE(i8.diff_compatible(i64_same, info));
+    EXPECT_TRUE(i8.diff_compatible(i64_same, info, eps, false));
+
+    // unsigned vs unsigned, different widths
+    Node u16, u64_same, u64_diff;
+    u16.set((uint16)65535);
+    u64_same.set((uint64)65535);
+    u64_diff.set((uint64)65536);
+    EXPECT_FALSE(u16.diff(u64_same, info, eps, true));
+    EXPECT_FALSE(u64_same.diff(u16, info, eps, true));
+    EXPECT_TRUE(u16.diff(u64_diff, info, eps, true));
+    EXPECT_TRUE(u64_diff.diff(u16, info, eps, true));
+    EXPECT_TRUE(u16.diff(u64_same, info));
+
+    // signed vs unsigned
+    Node i32, u32_same, u32_diff;
+    i32.set((int32)42);
+    u32_same.set((uint32)42);
+    u32_diff.set((uint32)43);
+    EXPECT_FALSE(i32.diff(u32_same, info, eps, true));
+    EXPECT_FALSE(u32_same.diff(i32, info, eps, true));
+    EXPECT_FALSE(i32.diff_compatible(u32_same, info, eps, true));
+    EXPECT_FALSE(u32_same.diff_compatible(i32, info, eps, true));
+    EXPECT_TRUE(i32.diff(u32_diff, info, eps, true));
+    EXPECT_TRUE(u32_diff.diff(i32, info, eps, true));
+    EXPECT_TRUE(i32.diff(u32_same, info));
+
+    // negative signed values never equal unsigned values,
+    // even when their bit patterns match
+    Node i8_neg, u8_max, i64_neg, u64_max;
+    i8_neg.set((int8)-1);
+    u8_max.set((uint8)255);
+    i64_neg.set((int64)-1);
+    u64_max.set((uint64)0xFFFFFFFFFFFFFFFFULL);
+    EXPECT_TRUE(i8_neg.diff(u8_max, info, eps, true));
+    EXPECT_TRUE(u8_max.diff(i8_neg, info, eps, true));
+    EXPECT_TRUE(i64_neg.diff(u64_max, info, eps, true));
+    EXPECT_TRUE(u64_max.diff(i64_neg, info, eps, true));
+    EXPECT_TRUE(i64_neg.diff_compatible(u64_max, info, eps, true));
+    EXPECT_TRUE(u64_max.diff_compatible(i64_neg, info, eps, true));
+
+    // unsigned values above the int64 range
+    Node u64_big, i64_min;
+    u64_big.set((uint64)0x8000000000000000ULL);
+    i64_min.set((int64)(-9223372036854775807LL - 1));
+    EXPECT_TRUE(u64_big.diff(i64_min, info, eps, true));
+    EXPECT_TRUE(i64_min.diff(u64_big, info, eps, true));
+
+    // scalar vs array
+    Node i64_arr;
+    i64_arr.set(std::vector<int64>{-5, 7});
+    EXPECT_TRUE(i8.diff(i64_arr, info, eps, true));
+    EXPECT_TRUE(i64_arr.diff(i8, info, eps, true));
+    // diff_compatible: the scalar only needs to match the first element
+    EXPECT_FALSE(i8.diff_compatible(i64_arr, info, eps, true));
+    EXPECT_TRUE(i64_arr.diff_compatible(i8, info, eps, true));
+    EXPECT_TRUE(i8.diff_compatible(u64_max, info, eps, true));
+
+    // relaxint does not relax integer vs floating point
+    Node f64;
+    f64.set((float64)42.0);
+    EXPECT_TRUE(i32.diff(f64, info, eps, true));
+    EXPECT_TRUE(f64.diff(i32, info, eps, true));
+
+    // inside a tree
+    Node a, b, c;
+    a["count"].set((int32)10);
+    b["count"].set((uint64)11);
+    c["count"].set((uint64)10);
+    EXPECT_TRUE(a.diff(b, info, eps, true));
+    EXPECT_FALSE(a.diff(c, info, eps, true));
+    EXPECT_TRUE(a.diff(c, info));
+}
+
 #if 0
 //-----------------------------------------------------------------------------
 TEST(conduit_node_compare, compare_leaf_string)
