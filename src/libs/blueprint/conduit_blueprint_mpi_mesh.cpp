@@ -207,7 +207,7 @@ void
 generate_index(const conduit::Node &mesh,
                const std::string &ref_path,
                Node &index_out,
-               const int root,
+               const int root_rank,
                MPI_Comm comm)
 {
     // we need a list of all possible topos, coordsets, etc
@@ -222,18 +222,18 @@ generate_index(const conduit::Node &mesh,
     const int par_size = relay::mpi::size(comm);
     const int par_rank = relay::mpi::rank(comm);
 
-    if(root < 0 || root >= par_size)
+    if (root_rank < 0 || root_rank >= par_size)
     {
         CONDUIT_ERROR("blueprint::mpi::mesh::generate_index: "
-                      "invalid root rank " << root);
+                      "invalid root rank " << root_rank);
     }
 
-    index_t local_num_domains = blueprint::mesh::number_of_domains(mesh);
+    const index_t local_num_domains = blueprint::mesh::number_of_domains(mesh);
     // note: 
     // find global # of domains w/o conduit_blueprint_mpi for now
     // since we aren't yet linking conduit_blueprint_mpi
     Node n_src, n_reduce;
-    n_src = local_num_domains;
+    n_src.set(local_num_domains);
 
     relay::mpi::sum_all_reduce(n_src,
                                n_reduce,
@@ -245,7 +245,7 @@ generate_index(const conduit::Node &mesh,
 
     Node local_idx, local_matnames_for_matset;
 
-    if(local_num_domains > 0)
+    if (local_num_domains > 0)
     {
         //
         // Collect material names for each multi-buffer matset that does not
@@ -277,6 +277,9 @@ generate_index(const conduit::Node &mesh,
             }
         }
 
+        // 
+        // Generate blueprint index for this rank using the local domains.
+        // 
         ::conduit::blueprint::mesh::generate_index(mesh,
                                                    ref_path,
                                                    global_num_domains,
@@ -291,18 +294,18 @@ generate_index(const conduit::Node &mesh,
         // different material maps (which we ultimately will replace anyway) there
         // is no point passing that information around.
         //
-        if(local_idx.has_child("matsets"))
+        if (local_idx.has_child("matsets"))
         {
             Node &idx_matsets = local_idx["matsets"];
             NodeConstIterator matset_itr = local_matnames_for_matset.children();
-            while(matset_itr.has_next())
+            while (matset_itr.has_next())
             {
                 matset_itr.next();
                 const std::string matset_name = matset_itr.name();
-                if(idx_matsets.has_child(matset_name))
+                if (idx_matsets.has_child(matset_name))
                 {
                     Node &idx_matset = idx_matsets.child(matset_name);
-                    if(idx_matset.has_child("material_map"))
+                    if (idx_matset.has_child("material_map"))
                     {
                         idx_matset.remove_child("material_map");
                     }
@@ -311,27 +314,35 @@ generate_index(const conduit::Node &mesh,
         }
     }
 
+    //
+    // Broadcast root information to all ranks.
+    //
     Node root_idx, root_matnames_for_matset;
-    if(par_rank == root)
+    if (par_rank == root_rank)
     {
         root_idx.set(local_idx);
         root_matnames_for_matset.set(local_matnames_for_matset);
     }
-
     relay::mpi::broadcast_using_schema(root_idx,
-                                       root,
+                                       root_rank,
                                        comm);
-
     relay::mpi::broadcast_using_schema(root_matnames_for_matset,
-                                       root,
+                                       root_rank,
                                        comm);
 
+    //
+    // On each rank, create a delta of what is different from the root information
+    // that was broadcast.
+    //
     Node local_idx_delta, local_extra_matnames;
+    // tells us if there are any issues with merging (i.e. different values for the same
+    // thing on different domains).
     bool local_has_conflict = false;
+    // stores the path of the conflict for error messages.
     std::string local_conflict_path;
     build_index_delta(local_idx,
                       root_idx,
-                      "",
+                      "", // empty `path` to start
                       local_idx_delta,
                       local_has_conflict,
                       local_conflict_path);
@@ -362,6 +373,7 @@ generate_index(const conduit::Node &mesh,
                 local_matname_itr.next();
                 const std::string matname = local_matname_itr.name();
 
+                // if we are missing a material from a matset
                 if (! root_matnames.has_child(matname))
                 {
                     local_extra_matnames[matset_name][matname];
@@ -371,7 +383,7 @@ generate_index(const conduit::Node &mesh,
     }
 
     Node n_local_has_conflict, n_global_has_conflict;
-    n_local_has_conflict = local_has_conflict ? 1 : 0;
+    n_local_has_conflict.set(local_has_conflict ? 1 : 0);
     relay::mpi::sum_all_reduce(n_local_has_conflict,
                                n_global_has_conflict,
                                comm);
@@ -390,11 +402,11 @@ generate_index(const conduit::Node &mesh,
         Node global_conflict_info;
         relay::mpi::gather_using_schema(local_conflict_info,
                                         global_conflict_info,
-                                        root,
+                                        root_rank,
                                         comm);
 
         Node error_info;
-        if (par_rank == root)
+        if (par_rank == root_rank)
         {
             bool found_conflict = false;
             index_t conflict_rank = -1;
@@ -437,7 +449,7 @@ generate_index(const conduit::Node &mesh,
         }
 
         relay::mpi::broadcast_using_schema(error_info,
-                                           root,
+                                           root_rank,
                                            comm);
 
         CONDUIT_ERROR(error_info.as_string());
@@ -490,15 +502,15 @@ generate_index(const conduit::Node &mesh,
         Node gathered_idx_deltas, gathered_matnames_deltas;
         relay::mpi::gather_using_schema(local_idx_delta,
                                         gathered_idx_deltas,
-                                        root,
+                                        root_rank,
                                         comm);
 
         relay::mpi::gather_using_schema(local_extra_matnames,
                                         gathered_matnames_deltas,
-                                        root,
+                                        root_rank,
                                         comm);
 
-        if (par_rank == root)
+        if (par_rank == root_rank)
         {
             index_out.set(root_idx);
 
@@ -541,7 +553,7 @@ generate_index(const conduit::Node &mesh,
         }
 
         relay::mpi::broadcast_using_schema(index_out,
-                                           root,
+                                           root_rank,
                                            comm);
     }
 }

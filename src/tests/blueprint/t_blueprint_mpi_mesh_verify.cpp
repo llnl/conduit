@@ -165,11 +165,26 @@ TEST(blueprint_mpi_smoke, cross_domain_index_conflict)
     mesh["state/cycle"] = par_rank;
 
     conduit::Node bp_index;
-    EXPECT_THROW(conduit::blueprint::mpi::mesh::generate_index(mesh,
-                                                               "",
-                                                               bp_index,
-                                                               MPI_COMM_WORLD),
-                 conduit::Error);
+    try
+    {
+        conduit::blueprint::mpi::mesh::generate_index(mesh,
+                                                      "",
+                                                      bp_index,
+                                                      MPI_COMM_WORLD);
+        FAIL() << "generate_index should report conflicting index values";
+    }
+    catch(const conduit::Error &err)
+    {
+        const std::string actual = err.message();
+        EXPECT_NE(actual.find("blueprint::mpi::mesh::generate_index"),
+                  std::string::npos);
+        EXPECT_NE(actual.find("incompatible Blueprint index entries were generated "
+                              "across MPI ranks"),
+                  std::string::npos);
+        EXPECT_NE(actual.find("state/cycle"), std::string::npos);
+        EXPECT_NE(actual.find("Shared index paths must have the same value on all ranks"),
+                  std::string::npos);
+    }
 }
 
 //-----------------------------------------------------------------------------
