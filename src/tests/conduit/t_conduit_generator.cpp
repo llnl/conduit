@@ -11,9 +11,86 @@
 #include "conduit.hpp"
 
 #include <iostream>
+#include <limits>
 #include "gtest/gtest.h"
 
 using namespace conduit;
+
+//-----------------------------------------------------------------------------
+TEST(conduit_generator, uint64_inference)
+{
+    const uint64 umax = std::numeric_limits<uint64>::max();
+    const int64 imax = std::numeric_limits<int64>::max();
+    const int64 imin = std::numeric_limits<int64>::min();
+    const uint64 expected[] = {0, static_cast<uint64>(imax),
+                              static_cast<uint64>(imax) + 1, umax};
+    Node source;
+    source["scalar"] = umax;
+    source["array"].set(expected, 4);
+    source["signed_min"] = imin;
+    source["signed_max"] = imax;
+
+    for(const std::string protocol : {"json", "yaml"})
+    {
+        SCOPED_TRACE(protocol);
+        Node n;
+        n.parse(source.to_string(protocol), protocol);
+        EXPECT_TRUE(n["scalar"].dtype().is_uint64());
+        EXPECT_EQ(n["scalar"].to_uint64(), umax);
+        EXPECT_TRUE(n["array"].dtype().is_uint64());
+        uint64_accessor vals = n["array"].as_uint64_accessor();
+        ASSERT_EQ(vals.number_of_elements(), 4);
+        for(index_t i = 0; i < 4; i++)
+        {
+            EXPECT_EQ(vals[i], expected[i]);
+        }
+        EXPECT_TRUE(n["signed_min"].dtype().is_int64());
+        EXPECT_EQ(n["signed_min"].to_int64(), imin);
+        EXPECT_TRUE(n["signed_max"].dtype().is_int64());
+        EXPECT_EQ(n["signed_max"].to_int64(), imax);
+
+        n.parse("[18446744073709551615, 0]", protocol);
+        EXPECT_TRUE(n.dtype().is_uint64());
+        vals = n.as_uint64_accessor();
+        EXPECT_EQ(vals[0], umax);
+        EXPECT_EQ(vals[1], 0);
+
+        n.parse("[-9223372036854775808, 0, 9223372036854775807]", protocol);
+        EXPECT_TRUE(n.dtype().is_int64());
+        int64_accessor signed_vals = n.as_int64_accessor();
+        EXPECT_EQ(signed_vals[0], imin);
+        EXPECT_EQ(signed_vals[1], 0);
+        EXPECT_EQ(signed_vals[2], imax);
+
+        // Mixed numeric arrays still promote to float64.
+        const struct
+        {
+            const char *text;
+            float64 first, second;
+        } mixed[] = {
+            {"[18446744073709551615, 0.5]", static_cast<float64>(umax), 0.5},
+            {"[0.5, 18446744073709551615]", 0.5, static_cast<float64>(umax)},
+            {"[-1, 18446744073709551615]", -1.0, static_cast<float64>(umax)},
+            {"[18446744073709551615, -1]", static_cast<float64>(umax), -1.0}
+        };
+        for(const auto &entry : mixed)
+        {
+            SCOPED_TRACE(entry.text);
+            n.parse(entry.text, protocol);
+            EXPECT_TRUE(n.dtype().is_float64());
+            float64_accessor floats = n.as_float64_accessor();
+            EXPECT_EQ(floats[0], entry.first);
+            EXPECT_EQ(floats[1], entry.second);
+        }
+
+        // Values outside both integer ranges use floating point.
+        n.parse("[18446744073709551616, -9223372036854775809]", protocol);
+        EXPECT_TRUE(n.dtype().is_float64());
+        float64_accessor floats = n.as_float64_accessor();
+        EXPECT_EQ(floats[0], 18446744073709551616.0);
+        EXPECT_EQ(floats[1], -9223372036854775809.0);
+    }
+}
 
 //-----------------------------------------------------------------------------
 TEST(conduit_generator, simple_gen_schema)
