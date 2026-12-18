@@ -15,6 +15,7 @@
 using namespace conduit;
 using namespace conduit::relay;
 using namespace conduit::utils;
+using namespace std::literals;
 
 //-----------------------------------------------------------------------------
 TEST(conduit_relay_io_basic, basic_bin)
@@ -97,14 +98,14 @@ TEST(conduit_relay_io_basic, json)
 TEST(conduit_relay_io_basic, json_roundtrip)
 {
     static const struct Test_Case { ::std::string child_name; ::std::string value; } test_cases[] {
-      {"pI76<8\\gCkl2bA8OjS&/a[m0j!&U28@US$_0+.r4",  "\\\\//"},
-      {"\001\b\f\n\t\r'\007", "\001\002\b\f\n\t\r'\007"}, // mostly control characters (unprintable ASCII)
-      {u8"Cyrillic (Привет)", u8"Latin accented (é)"}, // UTF-8 using 2-byte sequences
-      {u8"CJK (日本語)", u8"Euro sign (€)"}, // UTF-8 using 3-byte sequences
-      {u8"Emoji (🚀)", u8"Emoji (🚀)" }      // UTF-8 using 4-byte sequences
+      {"pI76<8\\gCkl2bA8OjS&/a[m0j!&U28@US$_0+.r4"s,  "\\\\//"s},
+      {"\001\b\f\n\t\r'\007"s, "\001\002\b\f\n\t\r'\007"s}, // mostly control characters (unprintable ASCII)
+      {u8"Cyrillic (Привет)"s, u8"Latin accented (é)"s}, // UTF-8 using 2-byte sequences
+      {u8"CJK (日本語)"s, u8"Euro sign (€)"s}, // UTF-8 using 3-byte sequences
+      {u8"Emoji (🚀)"s, u8"Emoji (🚀)"s }      // UTF-8 using 4-byte sequences
     };
     for (const auto &test_case : test_cases) {
-        for (const ::std::string protocol: {"json", "conduit_json"}) {
+        for (const ::std::string protocol: {"json"s, "conduit_json"s}) {
             const ::std::string filename("conduit_json_test.json");
             ::conduit::Node foo;
             ::conduit::Node &child(foo.add_child(test_case.child_name));
