@@ -25,6 +25,7 @@ and this project aspires to adhere to [Semantic Versioning](https://semver.org/s
 #### Conduit
 
 #### Blueprint
+ - Blueprint index generation has been streamlined so that parallel communication is reduced. A new variant of `generate_index()` was added which takes a `root_rank` argument to determine where the bulk of the work ought to be done.
 
 #### Relay
 
