@@ -1531,7 +1531,7 @@ std::string CONDUIT_API quote_escape_yaml_object_name(const std::string &input)
     "false"s, "null"s, "true"s
   };
   // in some contexts these characters appearing anywhere in the string means quoting is required
-  static constexpr ::std::string quoting_required_for_inline { ",{}[]"s };
+  static const ::std::string quoting_required_for_inline { ",{}[]"s };
   const std::string escaped(escape_special_chars(input));
   if (escaped.empty() || (escaped.size() > input.size()) || std::binary_search(std::begin(special_first_characters), std::end(special_first_characters), escaped.front()) ||
       std::binary_search(std::begin(sorted_reserved_words), std::end(sorted_reserved_words), escaped) ||
