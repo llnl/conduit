@@ -46,6 +46,8 @@
 #include <stdlib.h>
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <limits>
 #include <fstream>
 #include <map>
@@ -1516,16 +1518,31 @@ unescape_special_chars(const std::string &input)
     return res;
 }
 
+namespace {
+template <typename T, std::size_t N>
+constexpr std::array<T, N> sort_static_array(std::array<T, N> arr) {
+    for (std::size_t i = 1; i < N; ++i) {
+        T key = arr[i];
+        std::size_t j = i;
+        while (j > 0 && arr[j - 1] > key) {
+            arr[j] = arr[j - 1];
+            --j;
+        }
+        arr[j] = key;
+    }
+    return arr;
+}
+}
+
 std::string CONDUIT_API quote_escape_yaml_object_name(const std::string &input)
 {
   // quoting is required if any of these appears as the first character of the name
-  static constexpr char special_first_characters[] { ' ', '!', '\"', '#', '%', '&', '\'', '*', ',', '-', ':', '>',
-                                                     '?', '@', '[', ']', '`', '{', '|', '}'};
-#if __cplusplus >= 202002L
-  // check that special_first_characters remains sorted if C++ 20
-  static_assert(std::is_sorted(std::begin(special_first_characters), std::end(special_first_characters)),
-                "Algorithm relies of this array being sorted");
-#endif
+  static constexpr std::array<char,20> special_first_characters {
+    ' ', '!', '\"', '#', '%', '&', '\'', '*', ',', '-', ':', '>',
+    '?', '@', '[', ']', '`', '{', '|', '}'
+  };
+  // sorted array for binary_search
+  static constexpr auto sorted_first_chars = sort_static_array(special_first_characters);
   // these special values also need quoting to ensure they are treated as strings
   static const std::string sorted_reserved_words[] {
     "false"s, "null"s, "true"s
@@ -1533,7 +1550,7 @@ std::string CONDUIT_API quote_escape_yaml_object_name(const std::string &input)
   // in some contexts these characters appearing anywhere in the string means quoting is required
   static const ::std::string quoting_required_for_inline { ",{}[]"s };
   const std::string escaped(escape_special_chars(input));
-  if (escaped.empty() || (escaped.size() > input.size()) || std::binary_search(std::begin(special_first_characters), std::end(special_first_characters), escaped.front()) ||
+  if (escaped.empty() || (escaped.size() > input.size()) || std::binary_search(std::begin(sorted_first_chars), std::end(sorted_first_chars), escaped.front()) ||
       std::binary_search(std::begin(sorted_reserved_words), std::end(sorted_reserved_words), escaped) ||
       (escaped.back() == ' ') || (escaped.back() == ':') ||
       (escaped.find(": ") != std::string::npos) ||
