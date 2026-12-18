@@ -83,6 +83,7 @@ TEST(conduit_to_string, float64_round_trip)
     {
         SCOPED_TRACE(protocol);
         Node parsed;
+        std::cout << n.to_string(protocol) << '\n';
         parsed.parse(n.to_string(protocol),protocol);
 
         ASSERT_TRUE(parsed["scalar"].dtype().is_float64());

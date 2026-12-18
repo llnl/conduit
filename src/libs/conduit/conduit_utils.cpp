@@ -72,7 +72,7 @@ static const std::string file_path_sep_string(CONDUIT_UTILS_FILE_PATH_SEPARATOR)
 #include "b64/encode.h"
 #include "b64/decode.h"
 using namespace base64;
-
+using namespace std::literals;
 
 //-----------------------------------------------------------------------------
 // -- begin conduit:: --
@@ -1514,6 +1514,30 @@ unescape_special_chars(const std::string &input)
     }
 
     return res;
+}
+
+std::string CONDUIT_API quote_escape_yaml_object_name(const std::string &input)
+{
+  static constexpr char special_first_characters[] { ' ', '!', '\"', '#', '%', '&', '\'', '*', ',', '-', ':', '>',
+                                                     '?', '@', '[', ']', '`', '{', '|', '}'};
+#if __cplusplus >= 202002L
+  static_assert(std::is_sorted(std::begin(special_first_characters), std::end(special_first_characters))&&false,
+                "Algorithm relies of this array being sorted");
+#endif  
+  static const std::string sorted_reserved_words[] {
+    "false"s, "null"s, "true"s
+  };
+  const std::string escaped(escape_special_chars(input));
+  if (escaped.empty() || (escaped.size() > input.size()) || std::binary_search(std::begin(special_first_characters), std::end(special_first_characters), escaped.front()) ||
+      std::binary_search(std::begin(sorted_reserved_words), std::end(sorted_reserved_words), escaped) ||
+      (escaped.back() == ' ') || (escaped.back() == ':') ||
+      (escaped.find(": ") != std::string::npos) ||
+      (escaped.find(" #") != std::string::npos) ||
+      (escaped.find_first_of(",{}[]"s) != std::string::npos)) {
+    return "\""s + escaped + "\""s;
+  }
+    
+  return escaped;
 }
 
 

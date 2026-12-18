@@ -487,6 +487,22 @@ namespace utils
     std::string CONDUIT_API unescape_special_chars(const std::string &input);
 
 //-----------------------------------------------------------------------------
+/// Helpers for quoting and escaping YAML object names.
+///
+/// This combines escaping special characters and adding enclosing double quotes
+/// when necessary for YAML object names (i.e., the names that appear left of
+/// a colon). Here are some examples of inputs and outputs:
+///
+///   Input string        Output string
+///   foo                 foo
+///   foo:                "foo:"
+///   foo\bar             foo\\bar
+///   http: //yahoo       "http:  //yahoo"
+///
+//-----------------------------------------------------------------------------
+    std::string CONDUIT_API quote_escape_yaml_object_name(const std::string &input);
+
+//-----------------------------------------------------------------------------
      std::string CONDUIT_API strip_quoted_strings(const std::string &input,
                                                   const std::string &quote_char);
 

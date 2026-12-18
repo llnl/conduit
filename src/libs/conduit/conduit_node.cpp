@@ -13777,7 +13777,7 @@ Node::to_json_generic(std::ostream &os,
         for(size_t i=0; i <  nchildren;i++)
         {
             utils::indent(os,indent,depth+1,pad);
-            os << "\""<< utils::escape_special_chars(m_schema->object_order()[i]) << "\": ";
+            os << '\"'<< utils::escape_special_chars(m_schema->object_order()[i]) << "\": ";
             m_children[i]->to_json_generic(os,
                                            detailed,
                                            address,
@@ -14190,7 +14190,7 @@ Node::to_yaml_generic(std::ostream &os,
         for(size_t i=0; i <  nchildren;i++)
         {
             utils::indent(os,indent,depth,pad);
-            os << m_schema->object_order()[i] << ": ";
+            os << utils::quote_escape_yaml_object_name(m_schema->object_order()[i]) << ": ";
             m_children[i]->to_yaml_generic(os,
                                            detailed,
                                            address,

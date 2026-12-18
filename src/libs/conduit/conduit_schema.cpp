@@ -546,7 +546,7 @@ Schema::to_json_stream(std::ostream &os,
         for(size_t i=0; i < nchildren;i++)
         {
             utils::indent(os,indent,depth+1,pad);
-            os << "\""<< object_order()[i] << "\": ";
+            os << "\""<< utils::escape_special_chars(object_order()[i]) << "\": ";
             children()[i]->to_json_stream(os,indent,depth+1,pad,eoe);
             if(i < nchildren-1)
                 os << ",";
@@ -638,7 +638,7 @@ Schema::to_yaml_stream(std::ostream &os,
             for(size_t i=0; i <  nchildren;i++)
             {
                 utils::indent(os,indent,depth,pad);
-                os << object_order()[i] << ": ";
+                os << utils::quote_escape_yaml_object_name(object_order()[i]) << ": ";
                 children()[i]->to_yaml_stream(os,
                                               indent,
                                               depth+1,
