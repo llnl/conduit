@@ -173,6 +173,42 @@ TEST(conduit_blueprint_o2mrelation_examples, o2mrelation_compact_to)
 }
 
 //-----------------------------------------------------------------------------
+TEST(conduit_blueprint_o2mrelation_examples, compact_single_group)
+{
+    Node n, result, expected, info;
+    n["sizes"].set(std::vector<int32>{2});
+    n["offsets"].set(std::vector<int32>{1});
+    n["indices"].set(std::vector<int32>{-1, 2, 1});
+    n["ids"].set(std::vector<int64>{-1, 11, 10, 12});
+    n["values"].set(std::vector<float64>{-1, 2.5, 1.5, 3.5});
+
+    blueprint::o2mrelation::O2MIterator iter(n);
+    EXPECT_TRUE(iter.has_next(blueprint::o2mrelation::ONE));
+    EXPECT_EQ(iter.next(blueprint::o2mrelation::ONE), 0);
+    EXPECT_FALSE(iter.has_next(blueprint::o2mrelation::ONE));
+
+    blueprint::o2mrelation::compact_to(n, result);
+    expected["sizes"].set(n["sizes"]);
+    expected["offsets"].set(std::vector<int32>{0});
+    expected["ids"].set(std::vector<int64>{10, 11});
+    expected["values"].set(std::vector<float64>{1.5, 2.5});
+    EXPECT_FALSE(expected.diff(result, info));
+}
+
+//-----------------------------------------------------------------------------
+TEST(conduit_blueprint_o2mrelation_examples, compact_preserves_source)
+{
+    Node n, original, result, info;
+    n["sizes"].set(std::vector<int32>{1, 2});
+    n["offsets"].set(std::vector<int32>{0, 2});
+    n["ids"].set(std::vector<index_t>{10, -1, 20, 21});
+    original.set(n);
+
+    blueprint::o2mrelation::compact_to(n, result);
+    EXPECT_FALSE(original.diff(n, info));
+}
+
+//-----------------------------------------------------------------------------
 TEST(conduit_blueprint_o2mrelation_examples, o2mrelation_generate_offsets)
 {
     Node n, ref, info;
