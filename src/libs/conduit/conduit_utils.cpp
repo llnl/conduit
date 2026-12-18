@@ -1518,22 +1518,27 @@ unescape_special_chars(const std::string &input)
 
 std::string CONDUIT_API quote_escape_yaml_object_name(const std::string &input)
 {
+  // quoting is required if any of these appears as the first character of the name
   static constexpr char special_first_characters[] { ' ', '!', '\"', '#', '%', '&', '\'', '*', ',', '-', ':', '>',
                                                      '?', '@', '[', ']', '`', '{', '|', '}'};
 #if __cplusplus >= 202002L
-  static_assert(std::is_sorted(std::begin(special_first_characters), std::end(special_first_characters))&&false,
+  // check that special_first_characters remains sorted if C++ 20
+  static_assert(std::is_sorted(std::begin(special_first_characters), std::end(special_first_characters)),
                 "Algorithm relies of this array being sorted");
-#endif  
+#endif
+  // these special values also need quoting to ensure they are treated as strings
   static const std::string sorted_reserved_words[] {
     "false"s, "null"s, "true"s
   };
+  // in some contexts these characters appearing anywhere in the string means quoting is required
+  static constexpr ::std::string quoting_required_for_inline { ",{}[]"s };
   const std::string escaped(escape_special_chars(input));
   if (escaped.empty() || (escaped.size() > input.size()) || std::binary_search(std::begin(special_first_characters), std::end(special_first_characters), escaped.front()) ||
       std::binary_search(std::begin(sorted_reserved_words), std::end(sorted_reserved_words), escaped) ||
       (escaped.back() == ' ') || (escaped.back() == ':') ||
       (escaped.find(": ") != std::string::npos) ||
       (escaped.find(" #") != std::string::npos) ||
-      (escaped.find_first_of(",{}[]"s) != std::string::npos)) {
+      (escaped.find_first_of(quoting_required_for_inline) != std::string::npos)) {
     return "\""s + escaped + "\""s;
   }
     
