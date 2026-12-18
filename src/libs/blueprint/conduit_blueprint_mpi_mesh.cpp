@@ -456,16 +456,27 @@ generate_index(const conduit::Node &mesh,
     }
     // end parallel error handling for conflicts between ranks
 
-    Node n_has_delta, n_global_num_delta_ranks;
-    n_has_delta = (!local_idx_delta.dtype().is_empty() ||
-                   !local_extra_matnames.dtype().is_empty()) ? 1 : 0;
-    relay::mpi::sum_all_reduce(n_has_delta,
-                               n_global_num_delta_ranks,
+    // 
+    // determine if there are differences for index or material names
+    // across all ranks
+    //
+    int local_delta_flags[2] = {
+        local_idx_delta.dtype().is_empty() ? 0 : 1,
+        local_extra_matnames.dtype().is_empty() ? 0 : 1
+    };
+    int global_delta_flags[2] = {0, 0};
+    Node n_local_delta_flags, n_global_delta_flags;
+    n_local_delta_flags.set_external(local_delta_flags, 2);
+    n_global_delta_flags.set_external(global_delta_flags, 2);
+    relay::mpi::sum_all_reduce(n_local_delta_flags,
+                               n_global_delta_flags,
                                comm);
+    const bool global_has_idx_delta = global_delta_flags[0] > 0;
+    const bool global_has_matnames_delta = global_delta_flags[1] > 0;
 
     //
     // A quick helper lambda for building multi-buffer material maps
-    // now that we have done the parallel communication needed to
+    // for after we have done the parallel communication needed to
     // correctly assign material ids. This helper is used in two
     // places; if that wasn't the case, it would be inlined.
     //
@@ -491,60 +502,78 @@ generate_index(const conduit::Node &mesh,
     };
     // end build_mb_matmaps helper
 
+    //
+    // Handle mergable differences across all ranks.
+    //
+
     // if there are no differences across all ranks
-    if (n_global_num_delta_ranks.to_int() == 0)
+    if (!global_has_idx_delta && !global_has_matnames_delta)
     {
         index_out.set(root_idx);
         build_mb_matmaps(index_out, root_matnames_for_matset);
     }
-    else
+    else // we have differences across ranks
     {
+        //
+        // Gather mergable deltas to the root rank
+        //
         Node gathered_idx_deltas, gathered_matnames_deltas;
-        relay::mpi::gather_using_schema(local_idx_delta,
-                                        gathered_idx_deltas,
-                                        root_rank,
-                                        comm);
+        if (global_has_idx_delta)
+        {
+            relay::mpi::gather_using_schema(local_idx_delta,
+                                            gathered_idx_deltas,
+                                            root_rank,
+                                            comm);
+        }
+        if (global_has_matnames_delta)
+        {
+            relay::mpi::gather_using_schema(local_extra_matnames,
+                                            gathered_matnames_deltas,
+                                            root_rank,
+                                            comm);
+        }
 
-        relay::mpi::gather_using_schema(local_extra_matnames,
-                                        gathered_matnames_deltas,
-                                        root_rank,
-                                        comm);
-
+        // root rank will handle the merging
         if (par_rank == root_rank)
         {
             index_out.set(root_idx);
 
-            NodeConstIterator idx_delta_itr = gathered_idx_deltas.children();
-            while(idx_delta_itr.has_next())
+            if (global_has_idx_delta)
             {
-                const Node &curr_idx_delta = idx_delta_itr.next();
-                index_out.update(curr_idx_delta);
+                NodeConstIterator idx_delta_itr = gathered_idx_deltas.children();
+                while (idx_delta_itr.has_next())
+                {
+                    index_out.update(idx_delta_itr.next());
+                }
             }
 
             Node global_matnames_for_matset;
             global_matnames_for_matset.set(root_matnames_for_matset);
 
-            NodeConstIterator matnames_delta_itr = gathered_matnames_deltas.children();
-            while(matnames_delta_itr.has_next())
+            if (global_has_matnames_delta)
             {
-                const Node &curr_matnames_delta = matnames_delta_itr.next();
-                const std::vector<std::string> matset_names =
-                    curr_matnames_delta.child_names();
-                for (const std::string &matset_name : matset_names)
+                NodeConstIterator matnames_delta_itr = gathered_matnames_deltas.children();
+                while (matnames_delta_itr.has_next())
                 {
-                    if (global_matnames_for_matset.has_child(matset_name))
+                    const Node &curr_matnames_delta = matnames_delta_itr.next();
+                    const std::vector<std::string> matset_names =
+                        curr_matnames_delta.child_names();
+                    for (const std::string &matset_name : matset_names)
                     {
-                        const std::vector<std::string> matnames =
-                            curr_matnames_delta[matset_name].child_names();
-                        for (const std::string &matname : matnames)
+                        if (global_matnames_for_matset.has_child(matset_name))
                         {
-                            global_matnames_for_matset[matset_name][matname];
+                            const std::vector<std::string> matnames =
+                                curr_matnames_delta[matset_name].child_names();
+                            for (const std::string &matname : matnames)
+                            {
+                                global_matnames_for_matset[matset_name][matname];
+                            }
                         }
-                    }
-                    else
-                    {
-                        global_matnames_for_matset[matset_name].set(
-                            curr_matnames_delta[matset_name]);
+                        else
+                        {
+                            global_matnames_for_matset[matset_name].set(
+                                curr_matnames_delta[matset_name]);
+                        }
                     }
                 }
             }
@@ -552,6 +581,9 @@ generate_index(const conduit::Node &mesh,
             build_mb_matmaps(index_out, global_matnames_for_matset);
         }
 
+        //
+        // Root rank broadcasts the result to all other ranks
+        //
         relay::mpi::broadcast_using_schema(index_out,
                                            root_rank,
                                            comm);
