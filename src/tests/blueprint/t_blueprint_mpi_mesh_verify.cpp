@@ -116,7 +116,9 @@ TEST(blueprint_mpi_smoke, ranks_with_no_mesh)
         // all ranks should have index data.
         EXPECT_TRUE(bp_index["mesh"].dtype().is_object());
 
-        // check index generation using a caller-selected seed rank
+        // Check index generation using a caller-selected seed rank. When there
+        // is more than one rank, choose a rank that does not own the mesh so
+        // the selected-root path has to merge index data from another rank.
         int index_root = static_cast<int>((active_rank + 1) % par_size);
         conduit::Node bp_index_selected_root;
         conduit::blueprint::mpi::mesh::generate_index(mesh,
@@ -150,9 +152,10 @@ TEST(blueprint_mpi_smoke, cross_domain_index_conflict)
     MPI_Comm_rank(MPI_COMM_WORLD, &par_rank);
     MPI_Comm_size(MPI_COMM_WORLD, &par_size);
 
-    if(par_size < 2)
+    if (par_size != 2)
     {
-        return;
+        // cyrus was wrong about 2 mpi ranks.
+        EXPECT_TRUE(false);
     }
 
     conduit::Node mesh;
@@ -176,14 +179,12 @@ TEST(blueprint_mpi_smoke, cross_domain_index_conflict)
     catch(const conduit::Error &err)
     {
         const std::string actual = err.message();
-        EXPECT_NE(actual.find("blueprint::mpi::mesh::generate_index"),
-                  std::string::npos);
-        EXPECT_NE(actual.find("incompatible Blueprint index entries were generated "
-                              "across MPI ranks"),
-                  std::string::npos);
-        EXPECT_NE(actual.find("state/cycle"), std::string::npos);
-        EXPECT_NE(actual.find("Shared index paths must have the same value on all ranks"),
-                  std::string::npos);
+        const std::string expected =
+            "blueprint::mpi::mesh::generate_index: incompatible Blueprint "
+            "index entries were generated across MPI ranks. First mismatch "
+            "was reported by rank 1 at index path 'state/cycle'. Shared index "
+            "paths must have the same value on all ranks.";
+        EXPECT_NE(actual.find(expected), std::string::npos);
     }
 }
 
