@@ -9117,6 +9117,22 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
         num_files = global_num_domains;
     }
 
+    int root_file_writer = 0;
+    if(local_num_domains == 0)
+    {
+        root_file_writer = -1;
+    }
+#ifdef CONDUIT_RELAY_IO_MPI_ENABLED
+    root_file_writer =
+        conduit::relay::mpi::io::find_root_file_writer(local_num_domains,
+                                                       mpi_comm);
+#endif
+
+    if(root_file_writer == -1)
+    {
+        CONDUIT_ERROR("Relay: expected at least one rank with domains to write.");
+    }
+
     // generate the bp index - we need it before writing anything to silo
     Node bp_idx;
 #ifdef CONDUIT_RELAY_IO_MPI_ENABLED
@@ -9124,6 +9140,7 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
     ::conduit::blueprint::mpi::mesh::generate_index(multi_dom,
                                                     "",
                                                     bp_idx,
+                                                    root_file_writer,
                                                     mpi_comm);
 #else
     if(local_num_domains > 0)
@@ -9924,39 +9941,6 @@ void CONDUIT_RELAY_API write_mesh(const Node &mesh,
                                   "Number of species sets must be the same on all domains.");
             }
         }
-    }
-
-    int root_file_writer = 0;
-    if(local_num_domains == 0)
-    {
-        root_file_writer = -1;
-    }
-#ifdef CONDUIT_RELAY_IO_MPI_ENABLED
-    // Rank 0 could have an empty domain, so we have to check
-    // to find someone with a data set to write out the root file.
-    Node out;
-    out = local_num_domains;
-    Node rcv;
-
-    mpi::all_gather_using_schema(out, rcv, mpi_comm);
-    root_file_writer = -1;
-    int* res_ptr = (int*)rcv.data_ptr();
-    for(int i = 0; i < par_size; ++i)
-    {
-        if(res_ptr[i] != 0)
-        {
-            root_file_writer = i;
-            break;
-        }
-    }
-
-    MPI_Barrier(mpi_comm);
-#endif
-
-    if(root_file_writer == -1)
-    {
-        // this should not happen. global doms is already 0
-        CONDUIT_WARN("Relay: there are no domains to write out");
     }
 
     Node global_type_domain_info;

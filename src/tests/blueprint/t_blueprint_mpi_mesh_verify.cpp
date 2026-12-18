@@ -116,6 +116,20 @@ TEST(blueprint_mpi_smoke, ranks_with_no_mesh)
         // all ranks should have index data.
         EXPECT_TRUE(bp_index["mesh"].dtype().is_object());
 
+        // Check index generation using a caller-selected seed rank. When there
+        // is more than one rank, choose a rank that does not own the mesh so
+        // the selected-root path has to merge index data from another rank.
+        int index_root = static_cast<int>((active_rank + 1) % par_size);
+        conduit::Node bp_index_selected_root;
+        conduit::blueprint::mpi::mesh::generate_index(mesh,
+                                                      "",
+                                                      bp_index_selected_root["mesh"],
+                                                      index_root,
+                                                      MPI_COMM_WORLD);
+
+        // all ranks should have index data.
+        EXPECT_TRUE(bp_index_selected_root["mesh"].dtype().is_object());
+
         conduit::Node domain_to_rank_map;
         conduit::blueprint::mpi::mesh::generate_domain_to_rank_map(mesh,domain_to_rank_map,MPI_COMM_WORLD);
 
@@ -127,6 +141,50 @@ TEST(blueprint_mpi_smoke, ranks_with_no_mesh)
         {
             EXPECT_EQ(map_array[rank], (rank == active_rank) ? rank : -1);
         }
+    }
+}
+
+//-----------------------------------------------------------------------------
+TEST(blueprint_mpi_smoke, cross_domain_index_conflict)
+{
+    int par_rank;
+    int par_size;
+    MPI_Comm_rank(MPI_COMM_WORLD, &par_rank);
+    MPI_Comm_size(MPI_COMM_WORLD, &par_size);
+
+    if (par_size != 2)
+    {
+        // cyrus was wrong about 2 mpi ranks.
+        EXPECT_TRUE(false);
+    }
+
+    conduit::Node mesh;
+    conduit::blueprint::mesh::examples::braid("uniform",
+                                              10,
+                                              10,
+                                              10,
+                                              mesh);
+
+    mesh["state/cycle"] = par_rank;
+
+    conduit::Node bp_index;
+    try
+    {
+        conduit::blueprint::mpi::mesh::generate_index(mesh,
+                                                      "",
+                                                      bp_index,
+                                                      MPI_COMM_WORLD);
+        FAIL() << "generate_index should report conflicting index values";
+    }
+    catch(const conduit::Error &err)
+    {
+        const std::string actual = err.message();
+        const std::string expected =
+            "blueprint::mpi::mesh::generate_index: incompatible Blueprint "
+            "index entries were generated across MPI ranks. First mismatch "
+            "was reported by rank 1 at index path 'state/cycle'. Shared index "
+            "paths must have the same value on all ranks.";
+        EXPECT_NE(actual.find(expected), std::string::npos);
     }
 }
 

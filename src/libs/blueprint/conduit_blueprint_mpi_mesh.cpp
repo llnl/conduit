@@ -90,6 +90,78 @@ struct PolyBndry
     std::map<index_t, std::map<index_t, SharedFace> > m_nbr_faces;
 };
 
+//-------------------------------------------------------------------------
+static void
+build_index_delta(const Node &local,
+                  const Node &baseline,
+                  const std::string &path,
+                  Node &delta,
+                  bool &has_conflict,
+                  std::string &conflict_path)
+{
+    delta.reset();
+
+    if (path.empty())
+    {
+        if (local.dtype().is_empty())
+        {
+            return;
+        }
+
+        if (baseline.dtype().is_empty())
+        {
+            delta.set(local);
+            return;
+        }
+    }
+
+    if (local.dtype().is_object() && baseline.dtype().is_object())
+    {
+        NodeConstIterator local_itr = local.children();
+        while (local_itr.has_next())
+        {
+            const Node &local_child = local_itr.next();
+            const std::string child_name = local_itr.name();
+
+            if (! baseline.has_child(child_name))
+            {
+                delta.add_child(child_name).set(local_child);
+            }
+            else
+            {
+                Node child_delta;
+                const std::string child_path = path.empty() ?
+                                               child_name :
+                                               path + "/" + child_name;
+                build_index_delta(local_child,
+                                  baseline.child(child_name),
+                                  child_path,
+                                  child_delta,
+                                  has_conflict,
+                                  conflict_path);
+                if (! child_delta.dtype().is_empty())
+                {
+                    delta.add_child(child_name).set(child_delta);
+                }
+            }
+        }
+
+        return;
+    }
+
+    if (! has_conflict)
+    {
+        Node diff_info;
+        if (local.diff(baseline, diff_info, CONDUIT_EPSILON, true))
+        {
+            has_conflict = true;
+            conflict_path = path;
+        }
+    }
+
+    return;
+}
+
 //-----------------------------------------------------------------------------
 // blueprint::mesh::index protocol interface
 //-----------------------------------------------------------------------------
@@ -123,21 +195,45 @@ generate_index(const conduit::Node &mesh,
                Node &index_out,
                MPI_Comm comm)
 {
+    generate_index(mesh,
+                   ref_path,
+                   index_out,
+                   0,
+                   comm);
+}
+
+//-------------------------------------------------------------------------
+void
+generate_index(const conduit::Node &mesh,
+               const std::string &ref_path,
+               Node &index_out,
+               const int root_rank,
+               MPI_Comm comm)
+{
     // we need a list of all possible topos, coordsets, etc
     // for the blueprint index in the root file. 
     //
     // across ranks, domains may be sparse
     //  for example: a topo may only exist in one domain
-    // so we union all local mesh indices, and then 
-    // se an all gather and union the results together
-    // to create an accurate global index. 
+    // so we compare local mesh indices against the chosen root rank's
+    // index, gather missing entries, and union the results together
+    // to create an accurate global index.
 
-    index_t local_num_domains = blueprint::mesh::number_of_domains(mesh);
+    const int par_size = relay::mpi::size(comm);
+    const int par_rank = relay::mpi::rank(comm);
+
+    if (root_rank < 0 || root_rank >= par_size)
+    {
+        CONDUIT_ERROR("blueprint::mpi::mesh::generate_index: "
+                      "invalid root rank " << root_rank);
+    }
+
+    const index_t local_num_domains = blueprint::mesh::number_of_domains(mesh);
     // note: 
     // find global # of domains w/o conduit_blueprint_mpi for now
     // since we aren't yet linking conduit_blueprint_mpi
     Node n_src, n_reduce;
-    n_src = local_num_domains;
+    n_src.set(local_num_domains);
 
     relay::mpi::sum_all_reduce(n_src,
                                n_reduce,
@@ -147,19 +243,21 @@ generate_index(const conduit::Node &mesh,
 
     index_out.reset();
 
-    Node local_idx, gather_idx;
-    Node local_matnames_for_matset, global_matnames_for_matset;
+    Node local_idx, local_matnames_for_matset;
 
-    if(local_num_domains > 0)
+    if (local_num_domains > 0)
     {
-        // prep work for cross-domain multi-buffer matset material maps
-        NodeConstIterator local_itr = mesh.children();
-        while (local_itr.has_next())
+        //
+        // Collect material names for each multi-buffer matset that does not
+        // already have a material map.
+        //
+        NodeConstIterator dom_itr = mesh.children();
+        while (dom_itr.has_next())
         {
-            const Node &cld = local_itr.next();
-            if (cld.has_child("matsets"))
+            const Node &domain = dom_itr.next();
+            if (domain.has_child("matsets"))
             {
-                const Node &matsets = cld["matsets"];
+                const Node &matsets = domain["matsets"];
                 NodeConstIterator matset_itr = matsets.children();
                 while (matset_itr.has_next())
                 {
@@ -179,66 +277,316 @@ generate_index(const conduit::Node &mesh,
             }
         }
 
+        // 
+        // Generate blueprint index for this rank using the local domains.
+        // 
         ::conduit::blueprint::mesh::generate_index(mesh,
                                                    ref_path,
                                                    global_num_domains,
                                                    local_idx);
-    }
 
-    relay::mpi::all_gather_using_schema(local_idx,
-                                        gather_idx,
-                                        comm);
-
-    relay::mpi::all_gather_using_schema(local_matnames_for_matset,
-                                        global_matnames_for_matset,
-                                        comm);
-
-    // union all entries into final index that reps
-    // all domains
-    NodeConstIterator itr = gather_idx.children();
-    while(itr.has_next())
-    {
-        const Node &curr = itr.next();
-        index_out.update(curr);
-    }
-
-    // handle cross-domain multi-buffer matset material maps
-    Node matnames_for_matset;
-    NodeConstIterator global_mb_mset_itr = global_matnames_for_matset.children();
-    while(global_mb_mset_itr.has_next())
-    {
-        const Node &curr_matnames_for_matset = global_mb_mset_itr.next();
-        const std::vector<std::string> matset_names = curr_matnames_for_matset.child_names();
-        for (const std::string &matset_name : matset_names)
+        //
+        // Remove generated material maps from multi-buffer matsets in the index.
+        // We will add them back in after we have completed parallel communication
+        // and can generate them correctly. We are removing them because we want
+        // to do a sort of Node subtraction where each of the non-root ranks
+        // reports back to the root with what is different, and if every rank has
+        // different material maps (which we ultimately will replace anyway) there
+        // is no point passing that information around.
+        //
+        if (local_idx.has_child("matsets"))
         {
-            if (matnames_for_matset.has_child(matset_name))
+            Node &idx_matsets = local_idx["matsets"];
+            NodeConstIterator matset_itr = local_matnames_for_matset.children();
+            while (matset_itr.has_next())
             {
-                const std::vector<std::string> matnames = curr_matnames_for_matset[matset_name].child_names();
-                for (const std::string &matname : matnames)
+                matset_itr.next();
+                const std::string matset_name = matset_itr.name();
+                if (idx_matsets.has_child(matset_name))
                 {
-                    matnames_for_matset[matset_name][matname];
+                    Node &idx_matset = idx_matsets.child(matset_name);
+                    if (idx_matset.has_child("material_map"))
+                    {
+                        idx_matset.remove_child("material_map");
+                    }
                 }
             }
-            else
+        }
+    }
+
+    //
+    // Broadcast root information to all ranks.
+    //
+    Node root_idx, root_matnames_for_matset;
+    if (par_rank == root_rank)
+    {
+        root_idx.set(local_idx);
+        root_matnames_for_matset.set(local_matnames_for_matset);
+    }
+    relay::mpi::broadcast_using_schema(root_idx,
+                                       root_rank,
+                                       comm);
+    relay::mpi::broadcast_using_schema(root_matnames_for_matset,
+                                       root_rank,
+                                       comm);
+
+    //
+    // On each rank, create a delta of what is different from the root information
+    // that was broadcast.
+    //
+    Node local_idx_delta, local_extra_matnames;
+    // tells us if there are any issues with merging (i.e. different values for the same
+    // thing on different domains).
+    bool local_has_conflict = false;
+    // stores the path of the conflict for error messages.
+    std::string local_conflict_path;
+    build_index_delta(local_idx,
+                      root_idx,
+                      "", // empty `path` to start
+                      local_idx_delta,
+                      local_has_conflict,
+                      local_conflict_path);
+
+    //
+    // Produce a set, for each multi-buffer matset without a material map,
+    // of the material names that are present on the current rank but not
+    // on the root rank.
+    //
+    NodeConstIterator local_matset_info_itr = local_matnames_for_matset.children();
+    while (local_matset_info_itr.has_next())
+    {
+        // each iteration goes over one matset
+        const Node &local_matset_info = local_matset_info_itr.next();
+        const std::string matset_name = local_matset_info_itr.name();
+
+        // if we are missing an entry for a material set
+        if (! root_matnames_for_matset.has_child(matset_name))
+        {
+            local_extra_matnames[matset_name].set(local_matset_info);
+        }
+        else
+        {
+            const Node &root_matnames = root_matnames_for_matset[matset_name];
+            NodeConstIterator local_matname_itr = local_matset_info.children();
+            while (local_matname_itr.has_next())
             {
-                matnames_for_matset[matset_name].set(curr_matnames_for_matset[matset_name]);
+                local_matname_itr.next();
+                const std::string matname = local_matname_itr.name();
+
+                // if we are missing a material from a matset
+                if (! root_matnames.has_child(matname))
+                {
+                    local_extra_matnames[matset_name][matname];
+                }
             }
         }
     }
 
-    // handle cross-domain multi-buffer matset material maps
-    const std::vector<std::string> mb_matset_names = matnames_for_matset.child_names();
-    for (const std::string &mb_matset_name : mb_matset_names)
+    Node n_local_has_conflict, n_global_has_conflict;
+    n_local_has_conflict.set(local_has_conflict ? 1 : 0);
+    relay::mpi::sum_all_reduce(n_local_has_conflict,
+                               n_global_has_conflict,
+                               comm);
+
+    //
+    // Handle conflicts between ranks with parallel errors
+    //
+    if (n_global_has_conflict.to_int() > 0)
     {
-        Node &material_map = index_out["matsets"][mb_matset_name]["material_map"];
-        material_map.reset();
-        index_t mat_id = 0;
-        const std::vector<std::string> matnames = matnames_for_matset[mb_matset_name].child_names();
-        for (const std::string &matname : matnames)
+        Node local_conflict_info;
+        if (local_has_conflict)
         {
-            material_map[matname].set(mat_id);
-            mat_id ++;
+            local_conflict_info.set(local_conflict_path);
         }
+
+        Node global_conflict_info;
+        relay::mpi::gather_using_schema(local_conflict_info,
+                                        global_conflict_info,
+                                        root_rank,
+                                        comm);
+
+        Node error_info;
+        if (par_rank == root_rank)
+        {
+            bool found_conflict = false;
+            index_t conflict_rank = -1;
+            std::string conflict_path;
+
+            index_t rank = 0;
+            NodeConstIterator rank_itr = global_conflict_info.children();
+            while (rank_itr.has_next() && !found_conflict)
+            {
+                const Node &rank_conflict = rank_itr.next();
+                if (! rank_conflict.dtype().is_empty())
+                {
+                    found_conflict = true;
+                    conflict_rank = rank;
+                    conflict_path = rank_conflict.as_string();
+                }
+                rank ++;
+            }
+
+            std::ostringstream oss;
+            oss << "blueprint::mpi::mesh::generate_index: "
+                << "incompatible Blueprint index entries were generated "
+                << "across MPI ranks.";
+            if (found_conflict)
+            {
+                oss << " First mismatch was reported by rank "
+                    << conflict_rank;
+                if (conflict_path.empty())
+                {
+                    oss << " at the index root.";
+                }
+                else
+                {
+                    oss << " at index path '" << conflict_path << "'.";
+                }
+            }
+            oss << " Shared index paths must have the same value on all ranks.";
+
+            error_info.set(oss.str());
+        }
+
+        relay::mpi::broadcast_using_schema(error_info,
+                                           root_rank,
+                                           comm);
+
+        CONDUIT_ERROR(error_info.as_string());
+    }
+    // end parallel error handling for conflicts between ranks
+
+    // 
+    // determine if there are differences for index or material names
+    // across all ranks
+    //
+    int local_delta_flags[2] = {
+        local_idx_delta.dtype().is_empty() ? 0 : 1,
+        local_extra_matnames.dtype().is_empty() ? 0 : 1
+    };
+    int global_delta_flags[2] = {0, 0};
+    Node n_local_delta_flags, n_global_delta_flags;
+    n_local_delta_flags.set_external(local_delta_flags, 2);
+    n_global_delta_flags.set_external(global_delta_flags, 2);
+    relay::mpi::sum_all_reduce(n_local_delta_flags,
+                               n_global_delta_flags,
+                               comm);
+    const bool global_has_idx_delta = global_delta_flags[0] > 0;
+    const bool global_has_matnames_delta = global_delta_flags[1] > 0;
+
+    //
+    // A quick helper lambda for building multi-buffer material maps
+    // for after we have done the parallel communication needed to
+    // correctly assign material ids. This helper is used in two
+    // places; if that wasn't the case, it would be inlined.
+    //
+    auto build_mb_matmaps = [](Node &index, const Node &matnames_for_matset)
+    {
+        NodeConstIterator matset_itr = matnames_for_matset.children();
+        while (matset_itr.has_next())
+        {
+            const Node &matnames = matset_itr.next();
+            const std::string matset_name = matset_itr.name();
+
+            Node &material_map = index["matsets"][matset_name]["material_map"];
+            material_map.reset();
+
+            index_t mat_id = 0;
+            const std::vector<std::string> matnames_vec = matnames.child_names();
+            for(const std::string &matname : matnames_vec)
+            {
+                material_map[matname].set(mat_id);
+                mat_id ++;
+            }
+        }
+    };
+    // end build_mb_matmaps helper
+
+    //
+    // Handle mergable differences across all ranks.
+    //
+
+    // if there are no differences across all ranks
+    if (!global_has_idx_delta && !global_has_matnames_delta)
+    {
+        index_out.set(root_idx);
+        build_mb_matmaps(index_out, root_matnames_for_matset);
+    }
+    else // we have differences across ranks
+    {
+        //
+        // Gather mergable deltas to the root rank
+        //
+        Node gathered_idx_deltas, gathered_matnames_deltas;
+        if (global_has_idx_delta)
+        {
+            relay::mpi::gather_using_schema(local_idx_delta,
+                                            gathered_idx_deltas,
+                                            root_rank,
+                                            comm);
+        }
+        if (global_has_matnames_delta)
+        {
+            relay::mpi::gather_using_schema(local_extra_matnames,
+                                            gathered_matnames_deltas,
+                                            root_rank,
+                                            comm);
+        }
+
+        // root rank will handle the merging
+        if (par_rank == root_rank)
+        {
+            index_out.set(root_idx);
+
+            if (global_has_idx_delta)
+            {
+                NodeConstIterator idx_delta_itr = gathered_idx_deltas.children();
+                while (idx_delta_itr.has_next())
+                {
+                    index_out.update(idx_delta_itr.next());
+                }
+            }
+
+            Node global_matnames_for_matset;
+            global_matnames_for_matset.set(root_matnames_for_matset);
+
+            if (global_has_matnames_delta)
+            {
+                NodeConstIterator matnames_delta_itr = gathered_matnames_deltas.children();
+                while (matnames_delta_itr.has_next())
+                {
+                    const Node &curr_matnames_delta = matnames_delta_itr.next();
+                    const std::vector<std::string> matset_names =
+                        curr_matnames_delta.child_names();
+                    for (const std::string &matset_name : matset_names)
+                    {
+                        if (global_matnames_for_matset.has_child(matset_name))
+                        {
+                            const std::vector<std::string> matnames =
+                                curr_matnames_delta[matset_name].child_names();
+                            for (const std::string &matname : matnames)
+                            {
+                                global_matnames_for_matset[matset_name][matname];
+                            }
+                        }
+                        else
+                        {
+                            global_matnames_for_matset[matset_name].set(
+                                curr_matnames_delta[matset_name]);
+                        }
+                    }
+                }
+            }
+
+            build_mb_matmaps(index_out, global_matnames_for_matset);
+        }
+
+        //
+        // Root rank broadcasts the result to all other ranks
+        //
+        relay::mpi::broadcast_using_schema(index_out,
+                                           root_rank,
+                                           comm);
     }
 }
 
