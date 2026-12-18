@@ -1535,10 +1535,8 @@ string_is_integer(const std::string &s)
 std::string
 float64_to_string(float64 value)
 {
-    char buffer[64] = {0};
-    snprintf(buffer,64,"%.15g",value);
-
-    std::string res(buffer);
+    // Use the shortest decimal representation that round trips to the same value.
+    std::string res = conduit_fmt::format("{}",value);
 
     // we check for inf or nan in string form.
     // std::isnan, isn't portable until c++11
