@@ -1390,16 +1390,16 @@ namespace {
 inline bool
 is_hex_digit(const char ch)
 {
-  return ((ch >= '0') && (ch <= '9')) || ((ch >= 'a') && (ch <= 'f'))  || ((ch >= 'A') && (ch <= 'F'));
+    return ((ch >= '0') && (ch <= '9')) || ((ch >= 'a') && (ch <= 'f'))  || ((ch >= 'A') && (ch <= 'F'));
 }
 
 ::std::string
 codepoint_to_utf8(long cp) {
-   std::string out;
+    std::string out;
     if (cp < 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
         throw std::invalid_argument("Invalid Unicode code point");
     }
-
+    
     if (cp <= 0x7F) {
         out.push_back(static_cast<char>(cp));
     } else if (cp <= 0x7FF) {
@@ -1519,47 +1519,49 @@ unescape_special_chars(const std::string &input)
 }
 
 namespace {
-template <typename T, std::size_t N>
-constexpr std::array<T, N> sort_static_array(std::array<T, N> arr) {
-    for (std::size_t i = 1; i < N; ++i) {
-        T key = arr[i];
-        std::size_t j = i;
-        while (j > 0 && arr[j - 1] > key) {
-            arr[j] = arr[j - 1];
-            --j;
+template<typename T>
+constexpr bool check_sorted(T begin, T end)
+{
+    if (begin != end) {
+        auto previous = begin;
+        for(auto current = begin+1; current < end; ++current) {
+            if (*previous > *current) {
+                return false;
+            }
+            previous = current;
         }
-        arr[j] = key;
     }
-    return arr;
+    return true;
 }
 }
 
 std::string CONDUIT_API quote_escape_yaml_object_name(const std::string &input)
 {
-  // quoting is required if any of these appears as the first character of the name
-  static constexpr std::array<char,20> special_first_characters {
-    ' ', '!', '\"', '#', '%', '&', '\'', '*', ',', '-', ':', '>',
-    '?', '@', '[', ']', '`', '{', '|', '}'
-  };
-  // sorted array for binary_search
-  static constexpr auto sorted_first_chars = sort_static_array(special_first_characters);
-  // these special values also need quoting to ensure they are treated as strings
-  static const std::string sorted_reserved_words[] {
-    "false"s, "null"s, "true"s
-  };
-  // in some contexts these characters appearing anywhere in the string means quoting is required
-  static const ::std::string quoting_required_for_inline { ",{}[]"s };
-  const std::string escaped(escape_special_chars(input));
-  if (escaped.empty() || (escaped.size() > input.size()) || std::binary_search(std::begin(sorted_first_chars), std::end(sorted_first_chars), escaped.front()) ||
-      std::binary_search(std::begin(sorted_reserved_words), std::end(sorted_reserved_words), escaped) ||
-      (escaped.back() == ' ') || (escaped.back() == ':') ||
-      (escaped.find(": ") != std::string::npos) ||
-      (escaped.find(" #") != std::string::npos) ||
-      (escaped.find_first_of(quoting_required_for_inline) != std::string::npos)) {
-    return "\""s + escaped + "\""s;
-  }
+    // quoting is required if any of these appears as the first character of the name
+    static constexpr std::array<char,20> special_first_characters {
+        ' ', '!', '\"', '#', '%', '&', '\'', '*', ',', '-', ':', '>',
+        '?', '@', '[', ']', '`', '{', '|', '}'
+    };
+    static_assert(check_sorted(special_first_characters.begin(), special_first_characters.end()),
+                  "Algorithm requires that this array is sorted in increasing order");
+    // these special values also need quoting to ensure they are treated as strings
+    static const std::string sorted_reserved_words[] {
+        "false"s, "null"s, "true"s
+    };
+    // in some contexts these characters appearing anywhere in the string means quoting is required
+    static const ::std::string quoting_required_for_inline { ",{}[]"s };
+    const std::string escaped(escape_special_chars(input));
+    if (escaped.empty() || (escaped.size() > input.size()) ||
+        std::binary_search(special_first_characters.begin(), special_first_characters.end(), escaped.front()) ||
+        std::binary_search(std::begin(sorted_reserved_words), std::end(sorted_reserved_words), escaped) ||
+        (escaped.back() == ' ') || (escaped.back() == ':') ||
+        (escaped.find(": ") != std::string::npos) ||
+        (escaped.find(" #") != std::string::npos) ||
+        (escaped.find_first_of(quoting_required_for_inline) != std::string::npos)) {
+        return "\""s + escaped + "\""s;
+    }
     
-  return escaped;
+    return escaped;
 }
 
 

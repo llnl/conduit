@@ -298,14 +298,14 @@ TEST(conduit_utils, escape_special_chars)
 TEST(conduit_utils, quote_escape_yaml_object_name)
 {
     const struct test_case_t { std::string input; std::string output; } test_cases[] {
-      { " foo"s, "\" foo\""s }, { "foo "s, "\"foo \""s }, { "!foo"s, "\"!foo\""s },
-      { "foo:"s, "\"foo:\""s }, { "'foo"s, "\"'foo\""s }, { "@foo"s, "\"@foo\""s },
-      { "%foo"s, "\"%foo\""s }, { "fo: o"s, "\"fo: o\""s}, { "fo #o"s, "\"fo #o\""s },
-      { "fo,o"s, "\"fo,o\""s }, { "fo\bo"s, "\"fo\\bo\""s}, { "true"s, "\"true\""s },
-      { ""s, "\"\""s }, {"foo"s, "foo"s}, { "fo}o"s, "\"fo}o\""s }, { "null"s, "\"null\""s}
+        { " foo"s, "\" foo\""s }, { "foo "s, "\"foo \""s }, { "!foo"s, "\"!foo\""s },
+        { "foo:"s, "\"foo:\""s }, { "'foo"s, "\"'foo\""s }, { "@foo"s, "\"@foo\""s },
+        { "%foo"s, "\"%foo\""s }, { "fo: o"s, "\"fo: o\""s}, { "fo #o"s, "\"fo #o\""s },
+        { "fo,o"s, "\"fo,o\""s }, { "fo\bo"s, "\"fo\\bo\""s}, { "true"s, "\"true\""s },
+        { ""s, "\"\""s }, {"foo"s, "foo"s}, { "fo}o"s, "\"fo}o\""s }, { "null"s, "\"null\""s}
     };
     for (const auto &tc : test_cases) {
-      EXPECT_EQ(utils::quote_escape_yaml_object_name(tc.input), tc.output);
+        EXPECT_EQ(utils::quote_escape_yaml_object_name(tc.input), tc.output);
     }
 }
 
