@@ -152,11 +152,11 @@ O2MIterator::has_next(IndexType itype) const
 
     if(itype == DATA)
     {
-        is_next = has_next(ONE) || has_next(MANY);
+        is_next = m_one_index < elements(0, ONE) - 1 || has_next(MANY);
     }
     else if(itype == ONE)
     {
-        is_next = m_one_index < elements(0, ONE) - 1;
+        is_next = peek_next(ONE) < elements(0, ONE);
     }
     else // if(itype == MANY)
     {

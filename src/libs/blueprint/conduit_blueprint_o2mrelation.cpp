@@ -12,6 +12,7 @@
 // conduit includes
 //-----------------------------------------------------------------------------
 #include "conduit_blueprint_o2mrelation.hpp"
+#include "conduit_blueprint_o2mrelation_index.hpp"
 #include "conduit_blueprint_o2mrelation_utils.hpp"
 #include "conduit_blueprint_o2mrelation_iterator.hpp"
 #include "conduit_log.hpp"
@@ -187,6 +188,7 @@ void compact_to(const conduit::Node &o2mrelation,
     else
     {
         O2MIterator o2miter(o2mrelation);
+        const O2MIndex o2mindex(o2mrelation);
         const std::vector<std::string> o2m_paths_curr =
             conduit::blueprint::o2mrelation::data_paths(o2mrelation);
 
@@ -210,34 +212,33 @@ void compact_to(const conduit::Node &o2mrelation,
         }
 
         conduit::Node o2m_temp, res_temp;
-        index_t curr_index = 0, curr_offset = 0;
+        index_t curr_offset = 0;
         while(o2miter.has_next(conduit::blueprint::o2mrelation::ONE))
         {
             const index_t one_index = o2miter.next(conduit::blueprint::o2mrelation::ONE);
 
             res_temp.set_external(offsets_dtype, res_offsets.element_ptr(one_index));
-            o2m_temp.set(curr_offset);
+            o2m_temp.set_external(&curr_offset);
             o2m_temp.to_data_type(offsets_dtype.id(), res_temp);
 
-            o2miter.to_front(conduit::blueprint::o2mrelation::MANY);
-            while(o2miter.has_next(conduit::blueprint::o2mrelation::MANY))
+            const index_t size = o2mindex.size(one_index);
+            for(index_t i = 0; i < size; i++)
             {
-                o2miter.next(conduit::blueprint::o2mrelation::MANY);
-                const index_t data_index = o2miter.index(conduit::blueprint::o2mrelation::DATA);
+                const index_t data_index = o2mindex.index(one_index, i);
 
-                for(index_t pi = 0; pi < (index_t)o2m_paths_curr.size(); pi++, curr_index++)
+                for(index_t pi = 0; pi < (index_t)o2m_paths_curr.size(); pi++)
                 {
                     const conduit::Node &o2m_data = o2mrelation[o2m_paths_curr[pi]];
                     conduit::Node &res_data = res[o2m_paths_curr[pi]];
 
                     const conduit::DataType data_dtype(o2m_data.dtype().id(), 1);
                     o2m_temp.set_external(data_dtype, (void*)o2m_data.element_ptr(data_index));
-                    res_temp.set_external(data_dtype, (void*)res_data.element_ptr(curr_index));
+                    res_temp.set_external(data_dtype, (void*)res_data.element_ptr(curr_offset + i));
                     o2m_temp.to_data_type(data_dtype.id(), res_temp);
                 }
             }
 
-            curr_offset += o2miter.elements(conduit::blueprint::o2mrelation::MANY);
+            curr_offset += size;
         }
     }
 }
