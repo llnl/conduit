@@ -74,7 +74,6 @@ static const std::string file_path_sep_string(CONDUIT_UTILS_FILE_PATH_SEPARATOR)
 #include "b64/encode.h"
 #include "b64/decode.h"
 using namespace base64;
-using namespace std::literals;
 
 //-----------------------------------------------------------------------------
 // -- begin conduit:: --
@@ -1545,10 +1544,10 @@ std::string CONDUIT_API quote_escape_yaml_object_name(const std::string &input)
   static constexpr auto sorted_first_chars = sort_static_array(special_first_characters);
   // these special values also need quoting to ensure they are treated as strings
   static const std::string sorted_reserved_words[] {
-    "false"s, "null"s, "true"s
+    "false", "null", "true"
   };
   // in some contexts these characters appearing anywhere in the string means quoting is required
-  static const ::std::string quoting_required_for_inline { ",{}[]"s };
+  static const ::std::string quoting_required_for_inline { ",{}[]" };
   const std::string escaped(escape_special_chars(input));
   if (escaped.empty() || (escaped.size() > input.size()) || std::binary_search(std::begin(sorted_first_chars), std::end(sorted_first_chars), escaped.front()) ||
       std::binary_search(std::begin(sorted_reserved_words), std::end(sorted_reserved_words), escaped) ||
@@ -1556,7 +1555,7 @@ std::string CONDUIT_API quote_escape_yaml_object_name(const std::string &input)
       (escaped.find(": ") != std::string::npos) ||
       (escaped.find(" #") != std::string::npos) ||
       (escaped.find_first_of(quoting_required_for_inline) != std::string::npos)) {
-    return "\""s + escaped + "\""s;
+    return "\"" + escaped + "\"";
   }
     
   return escaped;

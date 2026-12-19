@@ -19,7 +19,6 @@
 
 
 using namespace conduit;
-using namespace std::literals;
 
 bool info_occured    = false;
 bool warning_occured = false;
@@ -297,15 +296,30 @@ TEST(conduit_utils, escape_special_chars)
 //-----------------------------------------------------------------------------
 TEST(conduit_utils, quote_escape_yaml_object_name)
 {
-    const struct test_case_t { std::string input; std::string output; } test_cases[] {
-      { " foo"s, "\" foo\""s }, { "foo "s, "\"foo \""s }, { "!foo"s, "\"!foo\""s },
-      { "foo:"s, "\"foo:\""s }, { "'foo"s, "\"'foo\""s }, { "@foo"s, "\"@foo\""s },
-      { "%foo"s, "\"%foo\""s }, { "fo: o"s, "\"fo: o\""s}, { "fo #o"s, "\"fo #o\""s },
-      { "fo,o"s, "\"fo,o\""s }, { "fo\bo"s, "\"fo\\bo\""s}, { "true"s, "\"true\""s },
-      { ""s, "\"\""s }, {"foo"s, "foo"s}, { "fo}o"s, "\"fo}o\""s }, { "null"s, "\"null\""s}
+    // Each of these test cases exercises a particular rule about when
+    // an attribute name needs to be quoted.
+    // input is what's passed in, and expected_output is what the function
+    // shoudl produce.
+    const struct test_case_t { std::string input; std::string expected_output; } test_cases[] {
+	{ " foo", "\" foo\"" }, // leading space must be quoted
+	{ "foo ", "\"foo \"" }, // trailing space must be quoted
+	{ "!foo", "\"!foo\"" }, // leading exclamation must be quoted
+	{ "foo:", "\"foo:\"" },	// ending with colon must be quoted
+	{ "'foo", "\"'foo\"" },	// starting with single quote must be quoted
+	{ "@foo", "\"@foo\"" },	// starting with the at sign must be quoted
+	{ "%foo", "\"%foo\"" },	// starting with a percent must be quoted
+	{ "fo: o", "\"fo: o\""}, // having a colon followed by a space must be quoted
+	{ "fo #o", "\"fo #o\"" }, // having a space followed by a hash character must be quoted
+	{ "fo,o", "\"fo,o\"" },	// having a comma in the name must be quoted in certain circumstances
+	{ "fo\bo", "\"fo\\bo\""}, // having escaped characters must be quoted
+	{ "true", "\"true\"" },	// without the quotes true is treated as a boolean value
+	{ "", "\"\"" },		// empty string must be quoted
+	{ "foo", "foo"},	// no quotes necessary
+	{ "fo}o", "\"fo}o\"" },	// curly brace in the name must be quoted
+	{ "null", "\"null\""}	// without the quote null is treated as the empty object
     };
     for (const auto &tc : test_cases) {
-      EXPECT_EQ(utils::quote_escape_yaml_object_name(tc.input), tc.output);
+      EXPECT_EQ(utils::quote_escape_yaml_object_name(tc.input), tc.expected_output);
     }
 }
 
