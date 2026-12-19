@@ -46,6 +46,8 @@
 #include <stdlib.h>
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <limits>
 #include <fstream>
 #include <map>
@@ -72,7 +74,6 @@ static const std::string file_path_sep_string(CONDUIT_UTILS_FILE_PATH_SEPARATOR)
 #include "b64/encode.h"
 #include "b64/decode.h"
 using namespace base64;
-
 
 //-----------------------------------------------------------------------------
 // -- begin conduit:: --
@@ -1321,6 +1322,7 @@ std::string
 escape_special_chars(const std::string &input)
 {
     std::string res;
+    res.reserve(input.size());
     for(size_t i = 0; i < input.size(); ++i)
     {
         char val = input[i];
@@ -1368,12 +1370,52 @@ escape_special_chars(const std::string &input)
 
             default:
             {
-                res += val;
+                if ((val >= '\000') && (val < ' ')) {
+                    res += "\\u";
+                    res += conduit_fmt::format("{:04x}", val);
+                }
+                else {
+                    res += val;
+                }
             }
         }
     }
 
     return res;
+}
+
+namespace {
+//-----------------------------------------------------------------------------
+inline bool
+is_hex_digit(const char ch)
+{
+    return ((ch >= '0') && (ch <= '9')) || ((ch >= 'a') && (ch <= 'f'))  || ((ch >= 'A') && (ch <= 'F'));
+}
+
+::std::string
+codepoint_to_utf8(long cp) {
+    std::string out;
+    if (cp < 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+        throw std::invalid_argument("Invalid Unicode code point");
+    }
+    
+    if (cp <= 0x7F) {
+        out.push_back(static_cast<char>(cp));
+    } else if (cp <= 0x7FF) {
+        out.push_back(static_cast<char>(0xC0 | (cp >> 6)));
+        out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+    } else if (cp <= 0xFFFF) {
+        out.push_back(static_cast<char>(0xE0 | (cp >> 12)));
+        out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+    } else {
+        out.push_back(static_cast<char>(0xF0 | (cp >> 18)));
+        out.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+    }
+    return out;
+}
 }
 
 //-----------------------------------------------------------------------------
@@ -1382,6 +1424,7 @@ unescape_special_chars(const std::string &input)
 {
     std::string res;
     size_t input_size = input.size();
+    res.reserve(input_size);
     for(size_t i = 0; i < input_size; ++i)
     {
         // check for escape char
@@ -1443,7 +1486,20 @@ unescape_special_chars(const std::string &input)
                     i++;
                     break;
                 }
-                // \uFFFF & unknown escape strings
+                case 'u':
+                {
+                  if (i < (input_size - 5) && ::std::all_of(&input[i+2], &input[i+6], is_hex_digit)) {
+                    long hex_value(::std::stol(::std::string(&input[i+2],&input[i+6]), nullptr, 16));
+                    res += codepoint_to_utf8(hex_value);
+                    i += 5;
+                  }
+                  else {
+                    // simply emit
+                    res += val;
+                  }
+                  break;
+                }
+                // unknown escape strings
                 default:
                 {
                     // simply emit
@@ -1459,6 +1515,51 @@ unescape_special_chars(const std::string &input)
     }
 
     return res;
+}
+
+namespace {
+template <typename Iter>
+constexpr bool sorted_by_char(Iter begin, Iter end) {
+    if (begin != end) {
+	Iter previous = begin;
+	for (auto current = begin + 1; current != end; ++current) {
+	    if (*previous > *current) { // not sorted
+		return false;
+	    }
+	}		      
+    }
+    return true;
+}
+}
+
+std::string CONDUIT_API quote_escape_yaml_object_name(const std::string &input)
+{
+    // Quoting is required if any of these appears as the first character of the name.
+    // This array must be sorted in increasing order.
+    static constexpr std::array<char,20> special_first_characters {
+	' ', '!', '\"', '#', '%', '&', '\'', '*', ',', '-', ':', '>',
+	'?', '@', '[', ']', '`', '{', '|', '}'
+    };
+    static_assert(sorted_by_char(special_first_characters.begin(), special_first_characters.end()),
+		  "special_first_characters must be sorted");
+    // these special values also need quoting to ensure they are treated as strings
+    static const std::string sorted_reserved_words[] {
+	"false", "null", "true"
+    };
+    // in some contexts these characters appearing anywhere in the string means quoting is required
+    static const ::std::string quoting_required_for_inline { ",{}[]" };
+    const std::string escaped(escape_special_chars(input));
+    if (escaped.empty() || (escaped.size() > input.size()) ||
+	std::binary_search(special_first_characters.begin(), special_first_characters.end(), escaped.front()) ||
+	std::binary_search(std::begin(sorted_reserved_words), std::end(sorted_reserved_words), escaped) ||
+	(escaped.back() == ' ') || (escaped.back() == ':') ||
+	(escaped.find(": ") != std::string::npos) ||
+	(escaped.find(" #") != std::string::npos) ||
+	(escaped.find_first_of(quoting_required_for_inline) != std::string::npos)) {
+	return "\"" + escaped + "\"";
+    }
+    
+    return escaped;
 }
 
 
