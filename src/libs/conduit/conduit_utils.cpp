@@ -1518,47 +1518,48 @@ unescape_special_chars(const std::string &input)
 }
 
 namespace {
-template <typename T, std::size_t N>
-constexpr std::array<T, N> sort_static_array(std::array<T, N> arr) {
-    for (std::size_t i = 1; i < N; ++i) {
-        T key = arr[i];
-        std::size_t j = i;
-        while (j > 0 && arr[j - 1] > key) {
-            arr[j] = arr[j - 1];
-            --j;
-        }
-        arr[j] = key;
+template <typename Iter>
+constexpr bool sorted_by_char(Iter begin, Iter end) {
+    if (begin != end) {
+	Iter previous = begin;
+	for (auto current = begin + 1; current != end; ++current) {
+	    if (*previous > *current) { // not sorted
+		return false;
+	    }
+	}		      
     }
-    return arr;
+    return true;
 }
 }
 
 std::string CONDUIT_API quote_escape_yaml_object_name(const std::string &input)
 {
-  // quoting is required if any of these appears as the first character of the name
-  static constexpr std::array<char,20> special_first_characters {
-    ' ', '!', '\"', '#', '%', '&', '\'', '*', ',', '-', ':', '>',
-    '?', '@', '[', ']', '`', '{', '|', '}'
-  };
-  // sorted array for binary_search
-  static constexpr auto sorted_first_chars = sort_static_array(special_first_characters);
-  // these special values also need quoting to ensure they are treated as strings
-  static const std::string sorted_reserved_words[] {
-    "false", "null", "true"
-  };
-  // in some contexts these characters appearing anywhere in the string means quoting is required
-  static const ::std::string quoting_required_for_inline { ",{}[]" };
-  const std::string escaped(escape_special_chars(input));
-  if (escaped.empty() || (escaped.size() > input.size()) || std::binary_search(std::begin(sorted_first_chars), std::end(sorted_first_chars), escaped.front()) ||
-      std::binary_search(std::begin(sorted_reserved_words), std::end(sorted_reserved_words), escaped) ||
-      (escaped.back() == ' ') || (escaped.back() == ':') ||
-      (escaped.find(": ") != std::string::npos) ||
-      (escaped.find(" #") != std::string::npos) ||
-      (escaped.find_first_of(quoting_required_for_inline) != std::string::npos)) {
-    return "\"" + escaped + "\"";
-  }
+    // Quoting is required if any of these appears as the first character of the name.
+    // This array must be sorted in increasing order.
+    static constexpr std::array<char,20> special_first_characters {
+	' ', '!', '\"', '#', '%', '&', '\'', '*', ',', '-', ':', '>',
+	'?', '@', '[', ']', '`', '{', '|', '}'
+    };
+    static_assert(sort_static_array(special_first_characters.begin(), special_first_characters.end()),
+		  "special_first_characters must be sorted");
+    // these special values also need quoting to ensure they are treated as strings
+    static const std::string sorted_reserved_words[] {
+	"false", "null", "true"
+    };
+    // in some contexts these characters appearing anywhere in the string means quoting is required
+    static const ::std::string quoting_required_for_inline { ",{}[]" };
+    const std::string escaped(escape_special_chars(input));
+    if (escaped.empty() || (escaped.size() > input.size()) ||
+	std::binary_search(special_first_characters.begin(), special_first_characters.end(), escaped.front()) ||
+	std::binary_search(std::begin(sorted_reserved_words), std::end(sorted_reserved_words), escaped) ||
+	(escaped.back() == ' ') || (escaped.back() == ':') ||
+	(escaped.find(": ") != std::string::npos) ||
+	(escaped.find(" #") != std::string::npos) ||
+	(escaped.find_first_of(quoting_required_for_inline) != std::string::npos)) {
+	return "\"" + escaped + "\"";
+    }
     
-  return escaped;
+    return escaped;
 }
 
 
