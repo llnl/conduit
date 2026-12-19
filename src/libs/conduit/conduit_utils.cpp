@@ -1540,7 +1540,7 @@ std::string CONDUIT_API quote_escape_yaml_object_name(const std::string &input)
 	' ', '!', '\"', '#', '%', '&', '\'', '*', ',', '-', ':', '>',
 	'?', '@', '[', ']', '`', '{', '|', '}'
     };
-    static_assert(sort_static_array(special_first_characters.begin(), special_first_characters.end()),
+    static_assert(sorted_by_char(special_first_characters.begin(), special_first_characters.end()),
 		  "special_first_characters must be sorted");
     // these special values also need quoting to ensure they are treated as strings
     static const std::string sorted_reserved_words[] {

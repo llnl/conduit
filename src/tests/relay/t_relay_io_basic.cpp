@@ -96,7 +96,7 @@ TEST(conduit_relay_io_basic, json)
 
 TEST(conduit_relay_io_basic, json_roundtrip)
 {
-    static const ::std::map<::std::string,::std::string> suffices {
+    static const ::std::map<::std::string,::std::string> suffixes {
         {"json", "json"}, {"conduit_json", "json"}, {"conduit_base64_json", "json"},
         {"yaml", "yaml"}, {"conduit_base64_yaml", "yaml"}
     };
@@ -109,7 +109,7 @@ TEST(conduit_relay_io_basic, json_roundtrip)
 	{u8"Emoji (🚀)", u8"Emoji (🚀)" }      // UTF-8 using 4-byte sequences
     };
     for (const auto &test_case : test_cases) {
-	for (const auto &pair: suffices) {
+	for (const auto &pair: suffixes) {
             const ::std::string &protocol(pair.first);
             const ::std::string filename("conduit_" + pair.second + "_test." + pair.second);
             Node foo;
@@ -120,12 +120,12 @@ TEST(conduit_relay_io_basic, json_roundtrip)
             EXPECT_NO_THROW(relay::io::load(filename, protocol, read)) << " protocol: " << protocol;
             EXPECT_EQ(read.number_of_children(), 1) << " protocol: " << protocol;
             if (read.number_of_children() >= 1) {
-              EXPECT_EQ(read.child_names().front(), test_case.child_name) << " protocol: " << protocol;
+		EXPECT_EQ(read.child_names().front(), test_case.child_name) << " protocol: " << protocol;
             }
             EXPECT_TRUE(read.has_child(test_case.child_name));
             if (read.has_child(test_case.child_name)) {
-              Node &read_child(read.child(test_case.child_name));
-              EXPECT_EQ(read_child.as_string(), test_case.value) << " protocol: " << protocol;
+		Node &read_child(read.child(test_case.child_name));
+		EXPECT_EQ(read_child.as_string(), test_case.value) << " protocol: " << protocol;
             }
         }
     }
