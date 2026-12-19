@@ -101,16 +101,16 @@ TEST(conduit_relay_io_basic, json_roundtrip)
         {"yaml", "yaml"}, {"conduit_base64_yaml", "yaml"}
     };
     static const struct Test_Case { ::std::string child_name; ::std::string value; } test_cases[] {
-	{"object_name: ", "object_value: "},
-	{"pI76<8\\gCkl2bA8OjS&/a[m0j!&U28@US$_0+.r4",  "\\\\//"},
-	{"\001\b\f\n\t\r'\007", "\001\002\b\f\n\t\r'\007"}, // mostly control characters (unprintable ASCII)
-	// explicit string constructor needed for Windows build
-	{std::string(u8"Cyrillic (Привет)"), std::string(u8"Latin accented (é)")}, // UTF-8 using 2-byte sequences
-	{std::string(u8"CJK (日本語)"), std::string(u8"Euro sign (€)")}, // UTF-8 using 3-byte sequences
-	{std::string(u8"Emoji (🚀)"), std::string(u8"Emoji (🚀)") }      // UTF-8 using 4-byte sequences
+        {"object_name: ", "object_value: "},
+        {"pI76<8\\gCkl2bA8OjS&/a[m0j!&U28@US$_0+.r4",  "\\\\//"},
+        {"\001\b\f\n\t\r'\007", "\001\002\b\f\n\t\r'\007"}, // mostly control characters (unprintable ASCII)
+        // explicit string constructor needed for Windows build
+        {std::string(u8"Cyrillic (Привет)"), std::string(u8"Latin accented (é)")}, // UTF-8 using 2-byte sequences
+        {std::string(u8"CJK (日本語)"), std::string(u8"Euro sign (€)")}, // UTF-8 using 3-byte sequences
+        {std::string(u8"Emoji (🚀)"), std::string(u8"Emoji (🚀)") }      // UTF-8 using 4-byte sequences
     };
     for (const auto &test_case : test_cases) {
-	for (const auto &pair: suffixes) {
+        for (const auto &pair: suffixes) {
             const ::std::string &protocol(pair.first);
             const ::std::string filename("conduit_" + pair.second + "_test." + pair.second);
             Node foo;
@@ -121,12 +121,12 @@ TEST(conduit_relay_io_basic, json_roundtrip)
             EXPECT_NO_THROW(relay::io::load(filename, protocol, read)) << " protocol: " << protocol;
             EXPECT_EQ(read.number_of_children(), 1) << " protocol: " << protocol;
             if (read.number_of_children() >= 1) {
-		EXPECT_EQ(read.child_names().front(), test_case.child_name) << " protocol: " << protocol;
+                EXPECT_EQ(read.child_names().front(), test_case.child_name) << " protocol: " << protocol;
             }
             EXPECT_TRUE(read.has_child(test_case.child_name));
             if (read.has_child(test_case.child_name)) {
-		Node &read_child(read.child(test_case.child_name));
-		EXPECT_EQ(read_child.as_string(), test_case.value) << " protocol: " << protocol;
+                Node &read_child(read.child(test_case.child_name));
+                EXPECT_EQ(read_child.as_string(), test_case.value) << " protocol: " << protocol;
             }
         }
     }

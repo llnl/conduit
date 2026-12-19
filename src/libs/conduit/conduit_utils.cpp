@@ -1389,16 +1389,16 @@ namespace {
 inline bool
 is_hex_digit(const char ch)
 {
-  return ((ch >= '0') && (ch <= '9')) || ((ch >= 'a') && (ch <= 'f'))  || ((ch >= 'A') && (ch <= 'F'));
+    return ((ch >= '0') && (ch <= '9')) || ((ch >= 'a') && (ch <= 'f'))  || ((ch >= 'A') && (ch <= 'F'));
 }
 
 ::std::string
 codepoint_to_utf8(long cp) {
-   std::string out;
+    std::string out;
     if (cp < 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
         throw std::invalid_argument("Invalid Unicode code point");
     }
-
+    
     if (cp <= 0x7F) {
         out.push_back(static_cast<char>(cp));
     } else if (cp <= 0x7FF) {
