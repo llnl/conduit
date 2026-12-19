@@ -193,3 +193,62 @@ TEST(conduit_serialize, seralize_multiple)
 }
 
 
+
+//-----------------------------------------------------------------------------
+// serialize() into a byte vector must pack the children of an object or list
+// compactly, even when a leaf before them is strided (non-compact).
+//-----------------------------------------------------------------------------
+TEST(conduit_serialize, serialize_strided_children)
+{
+    // every other value is the one we describe
+    float64 f64_vals[] = { 1.0, -1.0, 2.0, -2.0, 3.0, -3.0};
+    // three int32 values with a stride of 12 bytes
+    int32   i32_vals[] = { 10, -1, -1, 20, -1, -1, 30};
+
+    Node n;
+    n["a"].set_external(DataType::float64(3,0,2*sizeof(float64)),f64_vals);
+    n["b"].set(DataType::int64(2));
+    int64_array b_vals = n["b"].value();
+    b_vals[0] = 42;
+    b_vals[1] = 43;
+    n["c/lst"].append().set_external(DataType::int32(3,0,3*sizeof(int32)),
+                                     i32_vals);
+    n["c/lst"].append().set((float32)3.5f);
+    n["c/str"] = "hello";
+    n["d"].set((uint8)7);
+
+    EXPECT_FALSE(n.is_compact());
+
+    Node n_compact;
+    n.compact_to(n_compact);
+
+    std::vector<uint8> bytes;
+    n.serialize(bytes);
+    EXPECT_EQ((index_t)bytes.size(), n.total_bytes_compact());
+
+    // the bytes must match the compact data exactly
+    std::vector<uint8> compact_bytes;
+    n_compact.serialize(compact_bytes);
+    EXPECT_EQ(bytes, compact_bytes);
+
+    Schema s_compact;
+    n.schema().compact_to(s_compact);
+    Node n_res(s_compact,bytes.data(),true);
+
+    Node info;
+    EXPECT_FALSE(n.diff(n_res,info));
+    info.print();
+
+    EXPECT_EQ(n_res["b"].as_int64_ptr()[0],42);
+    EXPECT_EQ(n_res["b"].as_int64_ptr()[1],43);
+    EXPECT_EQ(n_res["c/lst"][0].as_int32_ptr()[2],30);
+    EXPECT_EQ(n_res["c/lst"][1].as_float32(),3.5f);
+    EXPECT_EQ(n_res["c/str"].as_string(),"hello");
+    EXPECT_EQ(n_res["d"].as_uint8(),7);
+
+    // serialize to a file should produce the same bytes
+    n.serialize("tout_conduit_serialize_strided_children.bin");
+    Node n_load;
+    n_load.load("tout_conduit_serialize_strided_children.bin",s_compact);
+    EXPECT_FALSE(n.diff(n_load,info));
+}
