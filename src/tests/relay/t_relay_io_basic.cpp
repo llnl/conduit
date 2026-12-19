@@ -104,9 +104,10 @@ TEST(conduit_relay_io_basic, json_roundtrip)
 	{"object_name: ", "object_value: "},
 	{"pI76<8\\gCkl2bA8OjS&/a[m0j!&U28@US$_0+.r4",  "\\\\//"},
 	{"\001\b\f\n\t\r'\007", "\001\002\b\f\n\t\r'\007"}, // mostly control characters (unprintable ASCII)
-	{u8"Cyrillic (Привет)", u8"Latin accented (é)"}, // UTF-8 using 2-byte sequences
-	{u8"CJK (日本語)", u8"Euro sign (€)"}, // UTF-8 using 3-byte sequences
-	{u8"Emoji (🚀)", u8"Emoji (🚀)" }      // UTF-8 using 4-byte sequences
+	// explicit string constructor needed for Windows build
+	{std::string(u8"Cyrillic (Привет)"), std::string(u8"Latin accented (é)")}, // UTF-8 using 2-byte sequences
+	{std::string(u8"CJK (日本語)"), std::string(u8"Euro sign (€)")}, // UTF-8 using 3-byte sequences
+	{std::string(u8"Emoji (🚀)"), std::string(u8"Emoji (🚀)") }      // UTF-8 using 4-byte sequences
     };
     for (const auto &test_case : test_cases) {
 	for (const auto &pair: suffixes) {
