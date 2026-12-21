@@ -94,20 +94,27 @@ TEST(conduit_relay_io_basic, json)
     EXPECT_EQ(n_load["c"].as_uint32(), c_val);
 }
 
+// needed for Windows
+namespace {
+template<typename CharType>
+constexpr const char * wrc(const CharType *char_ptr) {
+  return reinterpret_cast<const char *>(char_ptr);
+}
+}
+
 TEST(conduit_relay_io_basic, text_format_roundtrip_test)
 {
     static const ::std::map<::std::string,::std::string> suffixes {
         {"json", "json"}, {"conduit_json", "json"}, {"conduit_base64_json", "json"},
         {"yaml", "yaml"}, {"conduit_base64_yaml", "yaml"}
     };
-    using namespace std::literals; // needed for u8 strings on Windows
     static const struct Test_Case { ::std::string child_name; ::std::string value; } test_cases[] {
-        {"object_name: "s, "object_value: "s},
-        {"pI76<8\\gCkl2bA8OjS&/a[m0j!&U28@US$_0+.r4"s,  "\\\\//"s},
-        {"\001\b\f\n\t\r'\007"s, "\001\002\b\f\n\t\r'\007"s}, // mostly control characters (unprintable ASCII)
-        {u8"Cyrillic (Привет)"s, u8"Latin accented (é)"s},    // UTF-8 using 2-byte sequences
-        {u8"CJK (日本語)"s, u8"Euro sign (€)"s},              // UTF-8 using 3-byte sequences
-        {u8"Emoji (🚀)"s, u8"Emoji (🚀)"s }                   // UTF-8 using 4-byte sequences
+        {"object_name: ", "object_value: "},
+        {"pI76<8\\gCkl2bA8OjS&/a[m0j!&U28@US$_0+.r4",  "\\\\//"},
+        {"\001\b\f\n\t\r'\007", "\001\002\b\f\n\t\r'\007"}, // mostly control characters (unprintable ASCII)
+        {wrc(u8"Cyrillic (Привет)"), wrc(u8"Latin accented (é)")},    // UTF-8 using 2-byte sequences
+        {wrc(u8"CJK (日本語)"), wrc(u8"Euro sign (€)")},              // UTF-8 using 3-byte sequences
+        {wrc(u8"Emoji (🚀)"), wrc(u8"Emoji (🚀)") }                   // UTF-8 using 4-byte sequences
     };
     for (const auto &test_case : test_cases) {
         for (const auto &pair: suffixes) {
