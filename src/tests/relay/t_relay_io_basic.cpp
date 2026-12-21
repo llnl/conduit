@@ -100,7 +100,7 @@ TEST(conduit_relay_io_basic, text_format_roundtrip_test)
         {"json", "json"}, {"conduit_json", "json"}, {"conduit_base64_json", "json"},
         {"yaml", "yaml"}, {"conduit_base64_yaml", "yaml"}
     };
-    using std::literals;        // needed for u8 strings on Windows
+    using namespace std::literals; // needed for u8 strings on Windows
     static const struct Test_Case { ::std::string child_name; ::std::string value; } test_cases[] {
         {"object_name: "s, "object_value: "s},
         {"pI76<8\\gCkl2bA8OjS&/a[m0j!&U28@US$_0+.r4"s,  "\\\\//"s},
