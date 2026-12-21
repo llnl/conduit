@@ -74,7 +74,6 @@ static const std::string file_path_sep_string(CONDUIT_UTILS_FILE_PATH_SEPARATOR)
 #include "b64/encode.h"
 #include "b64/decode.h"
 using namespace base64;
-using namespace std::literals;
 
 //-----------------------------------------------------------------------------
 // -- begin conduit:: --
@@ -1519,17 +1518,15 @@ unescape_special_chars(const std::string &input)
 }
 
 namespace {
-template<typename T>
-constexpr bool check_sorted(T begin, T end)
-{
+template <typename Iter>
+constexpr bool sorted_by_char(Iter begin, Iter end) {
     if (begin != end) {
-        auto previous = begin;
-        for(auto current = begin+1; current < end; ++current) {
-            if (*previous > *current) {
+        Iter previous = begin;
+        for (auto current = begin + 1; current != end; ++current) {
+            if (*previous > *current) { // not sorted
                 return false;
             }
-            previous = current;
-        }
+        }                     
     }
     return true;
 }
@@ -1537,19 +1534,20 @@ constexpr bool check_sorted(T begin, T end)
 
 std::string CONDUIT_API quote_escape_yaml_object_name(const std::string &input)
 {
-    // quoting is required if any of these appears as the first character of the name
+    // Quoting is required if any of these appears as the first character of the name.
+    // This array must be sorted in increasing order.
     static constexpr std::array<char,20> special_first_characters {
         ' ', '!', '\"', '#', '%', '&', '\'', '*', ',', '-', ':', '>',
         '?', '@', '[', ']', '`', '{', '|', '}'
     };
-    static_assert(check_sorted(special_first_characters.begin(), special_first_characters.end()),
-                  "Algorithm requires that this array is sorted in increasing order");
+    static_assert(sorted_by_char(special_first_characters.begin(), special_first_characters.end()),
+                  "special_first_characters must be sorted");
     // these special values also need quoting to ensure they are treated as strings
     static const std::string sorted_reserved_words[] {
-        "false"s, "null"s, "true"s
+        "false", "null", "true"
     };
     // in some contexts these characters appearing anywhere in the string means quoting is required
-    static const ::std::string quoting_required_for_inline { ",{}[]"s };
+    static const ::std::string quoting_required_for_inline { ",{}[]" };
     const std::string escaped(escape_special_chars(input));
     if (escaped.empty() || (escaped.size() > input.size()) ||
         std::binary_search(special_first_characters.begin(), special_first_characters.end(), escaped.front()) ||
@@ -1558,12 +1556,11 @@ std::string CONDUIT_API quote_escape_yaml_object_name(const std::string &input)
         (escaped.find(": ") != std::string::npos) ||
         (escaped.find(" #") != std::string::npos) ||
         (escaped.find_first_of(quoting_required_for_inline) != std::string::npos)) {
-        return "\""s + escaped + "\""s;
+        return "\"" + escaped + "\"";
     }
     
     return escaped;
 }
-
 
 //-----------------------------------------------------------------------------
 void

@@ -15,7 +15,6 @@
 using namespace conduit;
 using namespace conduit::relay;
 using namespace conduit::utils;
-using namespace std::literals;
 
 //-----------------------------------------------------------------------------
 TEST(conduit_relay_io_basic, basic_bin)
@@ -98,21 +97,22 @@ TEST(conduit_relay_io_basic, json)
 TEST(conduit_relay_io_basic, text_format_roundtrip_test)
 {
     static const ::std::map<::std::string,::std::string> suffixes {
-        {"json"s, "json"s}, {"conduit_json"s, "json"s}, {"conduit_base64_json"s, "json"s},
-        {"yaml"s, "yaml"s}, {"conduit_base64_yaml"s, "yaml"s}
+        {"json", "json"}, {"conduit_json", "json"}, {"conduit_base64_json", "json"},
+        {"yaml", "yaml"}, {"conduit_base64_yaml", "yaml"}
     };
+    using std::literals;        // needed for u8 strings on Windows
     static const struct Test_Case { ::std::string child_name; ::std::string value; } test_cases[] {
         {"object_name: "s, "object_value: "s},
         {"pI76<8\\gCkl2bA8OjS&/a[m0j!&U28@US$_0+.r4"s,  "\\\\//"s},
         {"\001\b\f\n\t\r'\007"s, "\001\002\b\f\n\t\r'\007"s}, // mostly control characters (unprintable ASCII)
-        {u8"Cyrillic (Привет)"s, u8"Latin accented (é)"s}, // UTF-8 using 2-byte sequences
-        {u8"CJK (日本語)"s, u8"Euro sign (€)"s}, // UTF-8 using 3-byte sequences
-        {u8"Emoji (🚀)"s, u8"Emoji (🚀)"s }      // UTF-8 using 4-byte sequences
+        {u8"Cyrillic (Привет)"s, u8"Latin accented (é)"s},    // UTF-8 using 2-byte sequences
+        {u8"CJK (日本語)"s, u8"Euro sign (€)"s},              // UTF-8 using 3-byte sequences
+        {u8"Emoji (🚀)"s, u8"Emoji (🚀)"s }                   // UTF-8 using 4-byte sequences
     };
     for (const auto &test_case : test_cases) {
         for (const auto &pair: suffixes) {
             const ::std::string &protocol(pair.first);
-            const ::std::string filename("conduit_"s + pair.second + "_test."s+pair.second);
+            const ::std::string filename("conduit_" + pair.second + "_test." + pair.second);
             Node foo;
             Node &child(foo.add_child(test_case.child_name));
             child = test_case.value; // two backslashes followed by two forward slashes
