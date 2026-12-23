@@ -476,6 +476,39 @@ TEST(conduit_blueprint_o2mrelation_examples, o2mrelation_index_complex)
     }
 }
 
+//-----------------------------------------------------------------------------
+TEST(conduit_blueprint_o2mrelation_examples, o2mrelation_iterator_index_complex)
+{
+    Node n, info;
+
+    o2m_sizes_offsets_indices(n);
+    EXPECT_TRUE(blueprint::o2mrelation::verify(n, info));
+
+    // the entries of indices for one "one" are not contiguous data
+    // indices (the last group is reversed), the iterator must look up
+    // indices[offset + many] for each entry
+    blueprint::o2mrelation::O2MIterator niter(n);
+
+    niter.to(2, blueprint::o2mrelation::ONE);
+    niter.to(0, blueprint::o2mrelation::MANY);
+    EXPECT_EQ(niter.index(blueprint::o2mrelation::DATA), 7);
+    niter.to(1, blueprint::o2mrelation::MANY);
+    EXPECT_EQ(niter.index(blueprint::o2mrelation::DATA), 6);
+    niter.to(3, blueprint::o2mrelation::MANY);
+    EXPECT_EQ(niter.index(blueprint::o2mrelation::DATA), 4);
+
+    // full forward iteration visits the data in "one"/"many" order
+    float32_array data = n["data"].value();
+    std::vector<float> iter_data;
+    niter.to_front(blueprint::o2mrelation::DATA);
+    while(niter.has_next(blueprint::o2mrelation::DATA))
+    {
+        iter_data.push_back(data[niter.next(blueprint::o2mrelation::DATA)]);
+    }
+    const std::vector<float> ref_data = {1, 2, 3, 4, 5, 6, 7, 8};
+    EXPECT_EQ(iter_data, ref_data);
+}
+
 void o2m_indices(Node& res)
 {
     // o2m:

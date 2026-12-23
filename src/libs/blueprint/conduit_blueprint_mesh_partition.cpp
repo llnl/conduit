@@ -2267,7 +2267,6 @@ copy_uni_buffer_matset_impl(
 
         // Get the number of "many" elements for this element_id
         const index_t size = indexer.elements(conduit::blueprint::o2mrelation::MANY);
-        index_t idx  = indexer.index(conduit::blueprint::o2mrelation::DATA);
 
 #if 0
         std::cout << "element_id = " << element_id
@@ -2276,11 +2275,13 @@ copy_uni_buffer_matset_impl(
 #endif
 
         // Copy each item in the O2M relation
+        // (entries are not necessarily contiguous when indices are present)
         for(index_t j = 0; j < size; j++)
         {
+            indexer.to(j, conduit::blueprint::o2mrelation::MANY);
+            const index_t idx = indexer.index(conduit::blueprint::o2mrelation::DATA);
             out_material_ids[offset]     = in_material_ids[idx];
             out_volume_fractions[offset] = in_volume_fractions[idx];
-            idx++;
             offset++;
         }
     }
@@ -2556,14 +2557,15 @@ copy_material_based_uni_buffer(const std::vector<index_t> &element_ids,
 
         // Get the number of "many" elements for this element_id
         const index_t size = indexer.elements(conduit::blueprint::o2mrelation::MANY);
-        index_t idx  = indexer.index(conduit::blueprint::o2mrelation::DATA);
 
         // Copy each item in the O2M relation
+        // (entries are not necessarily contiguous when indices are present)
         for(index_t j = 0; j < size; j++)
         {
+            indexer.to(j, conduit::blueprint::o2mrelation::MANY);
+            const index_t idx = indexer.index(conduit::blueprint::o2mrelation::DATA);
             out_mat_ids[offset] = in_material_ids[idx];
             out_vfracts[offset] = in_volume_fractions[idx];
-            idx++;
             offset++;
         }
     }

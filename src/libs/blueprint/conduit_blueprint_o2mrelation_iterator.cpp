@@ -426,13 +426,15 @@ O2MIterator::index(index_t one_index, index_t many_index, IndexType itype) const
             offset = m_offsets_node->as_index_t_accessor()[one_index];
         }
 
-        index = offset;
+        // offsets (and sizes) refer to entries in indices, so the
+        // many offset has to be applied before the indices lookup.
+        // the entries of indices for one "one" do not have to be
+        // contiguous data indices.
+        index = offset + (many_index - 1);
         if(m_indices_node)
         {
-            index = m_indices_node->as_index_t_accessor()[offset];
+            index = m_indices_node->as_index_t_accessor()[index];
         }
-
-        index += (many_index - 1);
     }
     else if(itype == ONE)
     {

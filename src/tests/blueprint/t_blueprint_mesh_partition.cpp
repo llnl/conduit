@@ -2214,6 +2214,39 @@ TEST(conduit_blueprint_mesh_partition, matset_uni_by_element)
 }
 
 //-----------------------------------------------------------------------------
+TEST(conduit_blueprint_mesh_partition, matset_uni_by_element_indices)
+{
+    // 2 quads. element 0: a=0.3, b=0.7, element 1: a=1.0.
+    // the data is stored out of order and found through indices.
+    conduit::Node mesh, info;
+    conduit::blueprint::mesh::examples::basic("quads", 3, 2, 0, mesh);
+    conduit::Node &n_matset = mesh["matsets/mat"];
+    n_matset["topology"] = "mesh";
+    n_matset["material_map/a"] = 0;
+    n_matset["material_map/b"] = 1;
+    n_matset["material_ids"].set(std::vector<conduit::int32>{1, 0, 0});
+    n_matset["volume_fractions"].set(std::vector<conduit::float64>{0.7, 0.3, 1.0});
+    n_matset["sizes"].set(std::vector<conduit::int32>{2, 1});
+    n_matset["offsets"].set(std::vector<conduit::int32>{0, 2});
+    n_matset["indices"].set(std::vector<conduit::int32>{1, 0, 2});
+    EXPECT_TRUE(conduit::blueprint::mesh::verify(mesh, info)) << info.to_yaml();
+
+    conduit::Node part, opts;
+    opts["target"].set(2);
+    conduit::blueprint::mesh::partition(mesh, opts, part);
+    ASSERT_EQ(part.number_of_children(), 2);
+
+    const conduit::Node &d0 = part[0]["matsets/mat"];
+    conduit::index_t_accessor mat_ids = d0["material_ids"].as_index_t_accessor();
+    conduit::float64_accessor vfs = d0["volume_fractions"].as_float64_accessor();
+    ASSERT_EQ(mat_ids.number_of_elements(), 2);
+    EXPECT_EQ(mat_ids[0], 0);
+    EXPECT_EQ(mat_ids[1], 1);
+    EXPECT_NEAR(vfs[0], 0.3, 1.e-12);
+    EXPECT_NEAR(vfs[1], 0.7, 1.e-12);
+}
+
+//-----------------------------------------------------------------------------
 TEST(conduit_blueprint_mesh_partition, matset_mixed_topology)
 {
     // Baseline mesh
