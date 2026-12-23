@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <cstdlib>
 #include <cerrno>
+#include <cmath>
 
 //-----------------------------------------------------------------------------
 // -- json includes and namespace --
@@ -496,7 +497,11 @@ Generator::Parser::JSON::json_to_numeric_dtype(const conduit_json::Value &jvalue
     }
     else if(jvalue.IsString()) // we may have strings that are nan, inf, etc
     {
-        if(string_is_double(jvalue.GetString()))
+        // only nan and inf strings (how we write non-finite floats)
+        // count as numbers. other strings, even if they look like
+        // numbers (e.g. "1" or "007"), are strings in JSON.
+        const char *sval = jvalue.GetString();
+        if(string_is_double(sval) && !std::isfinite(string_to_double(sval)))
         {
             res  = DataType::FLOAT64_ID;
         }
