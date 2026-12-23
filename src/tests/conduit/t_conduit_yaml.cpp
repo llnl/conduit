@@ -678,6 +678,36 @@ TEST(conduit_yaml, nan_and_inf_strings_parse)
 
 
 //-----------------------------------------------------------------------------
+TEST(conduit_yaml, conduit_yaml_number_like_and_empty_strings)
+{
+    // char8_str values that look like numbers or are empty
+    Node n;
+    n["id"]    = "007";
+    n["ver"]   = "1.5";
+    n["nan"]   = "nan";
+    n["empty"] = "";
+    n["name"]  = "abc";
+
+    std::string yaml_txt = n.to_string("conduit_yaml");
+    std::cout << yaml_txt << std::endl;
+
+    Node n_parse;
+    n_parse.parse(yaml_txt,"conduit_yaml");
+    n_parse.print();
+
+    EXPECT_EQ(n_parse["id"].dtype().id(),DataType::CHAR8_STR_ID);
+    EXPECT_EQ(n_parse["id"].as_string(),"007");
+    EXPECT_EQ(n_parse["ver"].as_string(),"1.5");
+    EXPECT_EQ(n_parse["nan"].as_string(),"nan");
+    EXPECT_EQ(n_parse["empty"].dtype().id(),DataType::CHAR8_STR_ID);
+    EXPECT_EQ(n_parse["empty"].as_string(),"");
+    EXPECT_EQ(n_parse["name"].as_string(),"abc");
+
+    Node info;
+    EXPECT_FALSE(n.diff(n_parse,info)) << info.to_yaml();
+}
+
+//-----------------------------------------------------------------------------
 TEST(conduit_yaml, to_yaml_opts)
 {
     Node n;
