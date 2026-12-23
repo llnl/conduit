@@ -2395,7 +2395,13 @@ void
 Generator::Parser::YAML::parse_inline_leaf(const char *yaml_txt,
                                            Node &node)
 {
-    if (string_is_integer(yaml_txt) || string_is_double(yaml_txt))
+    if (node.dtype().id() == DataType::CHAR8_STR_ID)
+    {
+        // the dtype says this is a string: keep the text as is,
+        // even if it looks like a number or is empty
+        node.set_char8_str(yaml_txt);
+    }
+    else if (string_is_integer(yaml_txt) || string_is_double(yaml_txt))
     {
         switch(node.dtype().id())
         {
