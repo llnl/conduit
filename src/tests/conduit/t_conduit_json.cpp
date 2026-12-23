@@ -833,6 +833,31 @@ TEST(conduit_json, empty_leaves)
 
 
 //-----------------------------------------------------------------------------
+TEST(conduit_json, number_like_string_arrays_parse)
+{
+    // JSON strings that look like numbers are strings,
+    // only "nan" and "inf" strings are parsed as floats
+    Node n;
+    n.parse("{\"ids\": [\"007\", \"008\"], \"mixed\": [\"1\", 2]}","json");
+    n.print();
+    EXPECT_TRUE(n["ids"].dtype().is_list());
+    EXPECT_EQ(n["ids"].number_of_children(),2);
+    EXPECT_EQ(n["ids"][0].as_string(),"007");
+    EXPECT_EQ(n["ids"][1].as_string(),"008");
+    EXPECT_TRUE(n["mixed"].dtype().is_list());
+    EXPECT_EQ(n["mixed"][0].as_string(),"1");
+    EXPECT_EQ(n["mixed"][1].to_int64(),2);
+
+    // round trip
+    Node src, info;
+    src["l"].append().set("1");
+    src["l"].append().set("2");
+    Node n_parse;
+    n_parse.parse(src.to_json(),"json");
+    EXPECT_FALSE(src.diff(n_parse,info)) << info.to_yaml();
+}
+
+//-----------------------------------------------------------------------------
 TEST(conduit_json, nan_and_inf_strings_parse)
 {
     Node n;
