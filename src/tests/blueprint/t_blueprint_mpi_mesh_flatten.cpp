@@ -104,6 +104,11 @@ TEST(t_blueprint_mpi_mesh_flatten, spiral)
     Node mesh;
     blueprint::mpi::mesh::examples::spiral_round_robin(4, mesh, comm);
 
+    const Node &rank_field = mesh[0]["fields/rank"];
+    EXPECT_EQ("element", rank_field["association"].as_string());
+    EXPECT_EQ(blueprint::mesh::topology::length(mesh[0]["topologies/topo"]),
+              rank_field["values"].dtype().number_of_elements());
+
 #ifdef WRITE_MESH
     relay::mpi::io::blueprint::save_mesh(mesh, "flatten_spiral.yaml", "yaml", comm);
 #endif
@@ -146,8 +151,8 @@ TEST(t_blueprint_mpi_mesh_flatten, spiral_select_fields)
     if(rank == 0)
     {
 #ifdef GENERATE_BASELINES
-        ASSERT_FALSE(table.has_child("element_data"));
-        ASSERT_TRUE(table.has_path("vertex_data/values/rank"));
+        ASSERT_FALSE(table.has_path("element_data/values/element_centers"));
+        ASSERT_TRUE(table.has_path("element_data/values/rank"));
         make_baseline(filename, table);
 #endif
         Node baseline;
@@ -184,11 +189,11 @@ TEST(t_blueprint_mpi_mesh_flatten, spiral_missing_fields)
     if(rank == 0)
     {
 #ifdef GENERATE_BASELINES
-        ASSERT_FALSE(table.has_child("element_data"));
-        ASSERT_TRUE(table.has_path("vertex_data/values/rank"));
+        ASSERT_FALSE(table.has_path("element_data/values/element_centers"));
+        ASSERT_TRUE(table.has_path("element_data/values/rank"));
 
         // Rank 3's data should be at the end, and should be the fill_value
-        Node &n = table["vertex_data/values/rank"];
+        Node &n = table["element_data/values/rank"];
         const index_t nrows = n.dtype().number_of_elements();
         Node temp;
         temp.set_external(DataType(n.dtype().id(), 1), n.element_ptr(nrows-1));
@@ -250,7 +255,7 @@ TEST(t_blueprint_mpi_mesh_flatten, spiral_empty_rank)
     if(rank == 0)
     {
 #ifdef GENERATE_BASELINES
-        Node &n = table["vertex_data/values/rank"];
+        Node &n = table["element_data/values/rank"];
         const index_t nrows = n.dtype().number_of_elements();
         Node temp;
         temp.set_external(DataType(n.dtype().id(), 1), n.element_ptr(nrows-1));
@@ -289,8 +294,8 @@ TEST(t_blueprint_mpi_mesh_flatten, spiral_empty_root)
     if(rank == 0)
     {
 #ifdef GENERATE_BASELINES
-        ASSERT_TRUE(table.has_path("vertex_data/values/rank"));
-        Node &n = table["vertex_data/values/rank"];
+        ASSERT_TRUE(table.has_path("element_data/values/rank"));
+        Node &n = table["element_data/values/rank"];
         const index_t nrows = n.dtype().number_of_elements();
         Node temp;
         temp.set_external(DataType(n.dtype().id(), 1), n.element_ptr(0));
@@ -330,9 +335,9 @@ TEST(t_blueprint_mpi_mesh_flatten, spiral_select_fields_empty_root)
     if(rank == 0)
     {
 #ifdef GENERATE_BASELINES
-        ASSERT_FALSE(table.has_child("element_data"));
-        ASSERT_TRUE(table.has_path("vertex_data/values/rank"));
-        Node &n = table["vertex_data/values/rank"];
+        ASSERT_FALSE(table.has_path("element_data/values/element_centers"));
+        ASSERT_TRUE(table.has_path("element_data/values/rank"));
+        Node &n = table["element_data/values/rank"];
         const index_t nrows = n.dtype().number_of_elements();
         Node temp;
         temp.set_external(DataType(n.dtype().id(), 1), n.element_ptr(0));
