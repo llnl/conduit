@@ -120,14 +120,14 @@ spiral_round_robin(conduit::index_t ndomains,
     while(itr.has_next())
     {
         Node &dom = itr.next();
-        // also add field with domain_id
-        // dist is vertex centered as well, borrow details
-        dom["fields/rank"].set(dom["fields/dist"]);
-        float64_array rank_vals = dom["fields/rank/values"].value();
-        for(index_t i=0; i < rank_vals.number_of_elements(); i++)
-        {
-            rank_vals[i] = (float64) par_rank;
-        }
+        const Node &topo = dom["topologies/topo"];
+        const index_t nelems = blueprint::mesh::topology::length(topo);
+        Node &rank = dom["fields/rank"];
+        rank["association"] = "element";
+        rank["topology"] = topo.name();
+        rank["values"] = DataType::float64(nelems);
+        float64_array rank_vals = rank["values"].value();
+        rank_vals.fill(par_rank);
     }
 }
 
