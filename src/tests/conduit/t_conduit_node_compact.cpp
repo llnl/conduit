@@ -10,7 +10,9 @@
 
 #include "conduit.hpp"
 
+#include <cstring>
 #include <iostream>
+#include <limits>
 #include "gtest/gtest.h"
 
 using namespace conduit;
@@ -103,4 +105,80 @@ TEST(conduit_node_compact, compact_3)
     {
         EXPECT_EQ(n_arr[i],nc_arr[i]);
     }
+}
+
+//-----------------------------------------------------------------------------
+TEST(conduit_node_compact, aligned_offsets)
+{
+    uint16 ids[] = {17,100,19,101};
+    Node n;
+    n["topology"] = "mesh";
+    n["empty"].set(DataType::float64(0));
+    n["ids"].set_external(ids,2,0,4);
+    n["list"].append() = float32(4.5);
+    n["list"].append() = uint8(12);
+    n["tail"] = float64(3.25);
+
+    Node packed, unaligned, aligned;
+    n.compact_to(packed);
+    n.compact_to(unaligned,false);
+    EXPECT_EQ(22,packed.allocated_bytes());
+    EXPECT_EQ(5,packed["ids"].dtype().offset());
+    EXPECT_EQ(9,packed["list"][0].dtype().offset());
+    EXPECT_EQ(13,packed["list"][1].dtype().offset());
+    EXPECT_EQ(14,packed["tail"].dtype().offset());
+    EXPECT_TRUE(packed.schema().equals(unaligned.schema()));
+
+    size_t padding = 0;
+    utils::set_memset_handler([&padding](void *ptr, int value, size_t num)
+    {
+        padding += num;
+        std::memset(ptr,value,num);
+    });
+    n.compact_to(aligned,true);
+    utils::set_memset_handler(utils::default_memset_handler);
+
+    EXPECT_EQ(22,aligned.total_bytes_compact());
+    ASSERT_EQ(32,aligned.allocated_bytes());
+    EXPECT_FALSE(aligned.is_contiguous());
+    EXPECT_EQ(6,aligned["ids"].dtype().offset());
+    EXPECT_EQ(12,aligned["list"][0].dtype().offset());
+    EXPECT_EQ(16,aligned["list"][1].dtype().offset());
+    EXPECT_EQ(24,aligned["tail"].dtype().offset());
+    EXPECT_EQ(17,aligned["ids"].as_uint16_array()[0]);
+    EXPECT_EQ(19,aligned["ids"].as_uint16_array()[1]);
+    EXPECT_EQ(4.5,aligned["list"][0].as_float32());
+    EXPECT_EQ(12,aligned["list"][1].as_uint8());
+    EXPECT_EQ(3.25,aligned["tail"].as_float64());
+
+    EXPECT_EQ(10,padding);
+    const uint8 *data = static_cast<const uint8 *>(aligned.data_ptr());
+    for(index_t i : {5,10,11,17,18,19,20,21,22,23})
+    {
+        EXPECT_EQ(0,data[i]);
+    }
+}
+
+//-----------------------------------------------------------------------------
+TEST(conduit_node_compact, aligned_size_error)
+{
+    uint8 value = 0;
+    Node n, dest;
+    n["bytes"].set_external(&value,std::numeric_limits<index_t>::max());
+    n["time"] = float64(1.0);
+
+    dest["old"] = 1;
+    EXPECT_THROW(n.compact_to(dest,true),conduit::Error);
+    ASSERT_TRUE(dest.dtype().is_empty());
+    EXPECT_EQ(0,dest.number_of_children());
+
+    dest["old"] = 2;
+    auto handler = utils::error_handler();
+    utils::set_error_handler([](const std::string &, const std::string &, int) {});
+    n.compact_to(dest,true);
+    utils::set_error_handler(handler);
+    ASSERT_TRUE(dest.dtype().is_empty());
+    EXPECT_EQ(0,dest.number_of_children());
+    dest["new"] = 3;
+    EXPECT_EQ(3,dest["new"].as_int());
 }

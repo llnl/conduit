@@ -11,6 +11,7 @@ and this project aspires to adhere to [Semantic Versioning](https://semver.org/s
 #### General
 
 #### Conduit
+- Added optional alignment for 16-, 32- and 64-bit values in C++ `Node::compact_to`.
 - Added `CONDUIT_INDEX_KIND` to the Fortran `conduit` module, the integer kind of `conduit_index_t`.
 
 #### Blueprint

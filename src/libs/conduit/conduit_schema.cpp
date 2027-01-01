@@ -12,6 +12,7 @@
 //-----------------------------------------------------------------------------
 // -- standard lib includes -- 
 //-----------------------------------------------------------------------------
+#include <limits>
 #include <stdio.h>
 
 //-----------------------------------------------------------------------------
@@ -443,7 +444,7 @@ void
 Schema::compact_to(Schema &s_dest) const
 {
     s_dest.reset();
-    compact_to(s_dest,0);
+    compact_to(s_dest,0,false);
 }
 
 
@@ -1493,41 +1494,55 @@ Schema::release()
 
 
 //---------------------------------------------------------------------------//
-void    
-Schema::compact_to(Schema &s_dest, index_t curr_offset) const
+index_t
+Schema::compact_to(Schema &s_dest,
+                   index_t curr_offset,
+                   bool alignment) const
 {
-    index_t dtype_id = m_dtype.id();
-    
-    if(dtype_id == DataType::OBJECT_ID )
+    if(m_dtype.is_object() || m_dtype.is_list())
     {
-        s_dest.init_object();
-        size_t nchildren = children().size();
-        for(size_t i=0; i < nchildren;i++)
+        if(m_dtype.is_object())
         {
-            Schema  *cld_src = children()[i];
-            Schema &cld_dest = s_dest.add_child(object_order()[i]);
-            cld_src->compact_to(cld_dest,curr_offset);
-            curr_offset += cld_dest.total_bytes_compact();
+            s_dest.init_object();
+        }
+        else
+        {
+            s_dest.init_list();
+        }
+
+        for(size_t i = 0; i < children().size(); i++)
+        {
+            Schema &cld_dest = m_dtype.is_object()
+                             ? s_dest.add_child(object_order()[i])
+                             : s_dest.append();
+            curr_offset = children()[i]->compact_to(cld_dest,curr_offset,alignment);
+            if(curr_offset < 0)
+            {
+                return curr_offset;
+            }
         }
     }
-    else if(dtype_id == DataType::LIST_ID)
-    {
-        s_dest.init_list();
-        size_t nchildren = children().size();
-        for(size_t i=0; i < nchildren ;i++)
-        {            
-            Schema  *cld_src = children()[i];
-            Schema &cld_dest = s_dest.append();
-            cld_src->compact_to(cld_dest,curr_offset);
-            curr_offset += cld_dest.total_bytes_compact();
-        }
-    }
-    else if (dtype_id != DataType::EMPTY_ID)
+    else if(!m_dtype.is_empty())
     {
         // create a compact data type
         m_dtype.compact_to(s_dest.m_dtype);
+        const index_t width = s_dest.m_dtype.element_bytes();
+        const index_t count = s_dest.m_dtype.number_of_elements();
+        if(alignment && count != 0 && width > 0)
+        {
+            const index_t remainder = curr_offset % width;
+            const index_t padding = remainder == 0 ? 0 : width - remainder;
+            const index_t available = std::numeric_limits<index_t>::max() - curr_offset;
+            if(count < 0 || padding > available || count > (available - padding) / width)
+            {
+                return -1;
+            }
+            curr_offset += padding;
+        }
         s_dest.m_dtype.set_offset(curr_offset);
+        curr_offset += s_dest.m_dtype.bytes_compact();
     }
+    return curr_offset;
 }
 
 

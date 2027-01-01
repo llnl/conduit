@@ -392,7 +392,9 @@ private:
 /// -- Private transform helpers -- 
 //
 //-----------------------------------------------------------------------------
-    void        compact_to(Schema &s_dest, index_t curr_offset) const ;
+    index_t     compact_to(Schema &s_dest,
+                           index_t curr_offset,
+                           bool alignment) const;
     void        walk_schema(const std::string &json_schema);
 //-----------------------------------------------------------------------------
 //

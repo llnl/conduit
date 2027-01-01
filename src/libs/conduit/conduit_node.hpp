@@ -3089,8 +3089,14 @@ public:
 //-----------------------------------------------------------------------------
 // -- compaction methods ---
 //-----------------------------------------------------------------------------
-    /// compact into a new node
+    /// Compact into a new node without padding.
     void        compact_to(Node &n_dest) const;
+
+    /// With alignment enabled, align each nonempty leaf's offset to its
+    /// compact element size and zero the padding. The allocator must provide
+    /// an aligned base address. Padding can make is_contiguous() false.
+    /// allocated_bytes() includes padding and total_bytes_compact() excludes it.
+    void        compact_to(Node &n_dest, bool alignment) const;
 
 //-----------------------------------------------------------------------------
 // -- update methods ---
@@ -4534,7 +4540,8 @@ private:
 // -- private methods that help with compaction, serialization, and info  --
 //
 //-----------------------------------------------------------------------------
-    void              compact_to(uint8 *data,
+    index_t           compact_to(uint8 *data,
+                                 const Schema &s_dest,
                                  index_t curr_offset) const;
     /// compact helper for leaf types
     void              compact_elements_to(uint8 *data) const;

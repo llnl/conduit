@@ -8705,20 +8705,31 @@ Node::serialize(std::ofstream &ofs) const
 void
 Node::compact_to(Node &n_dest) const
 {
+    compact_to(n_dest,false);
+}
+
+//---------------------------------------------------------------------------//
+void
+Node::compact_to(Node &n_dest, bool alignment) const
+{
     n_dest.reset();
-    index_t c_size = total_bytes_compact();
+    index_t c_size = m_schema->compact_to(*n_dest.m_schema,0,alignment);
+    if(c_size < 0)
+    {
+        n_dest.reset();
+        CONDUIT_ERROR("<Node::compact_to> Invalid aligned size.")
+        return;
+    }
 
     // avoid allocation for zero-bytes cases
     if(c_size > 0)
     {
         n_dest.allocate(c_size);
+        compact_to(static_cast<uint8 *>(n_dest.m_data),*n_dest.m_schema,0);
     }
 
-    m_schema->compact_to(*n_dest.schema_ptr());
-    uint8 *n_dest_data = (uint8*)n_dest.m_data;
-    compact_to(n_dest_data,0);
     // need node structure
-    walk_schema(&n_dest,n_dest.m_schema,n_dest_data,m_allocator_id);
+    walk_schema(&n_dest,n_dest.m_schema,n_dest.m_data,m_allocator_id);
 }
 
 //-----------------------------------------------------------------------------
@@ -18125,26 +18136,31 @@ Node::mirror_node(Node   *node,
 //-----------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------//
-void
-Node::compact_to(uint8 *data, index_t curr_offset) const
+index_t
+Node::compact_to(uint8 *data,
+                 const Schema &s_dest,
+                 index_t curr_offset) const
 {
     CONDUIT_ASSERT( (m_schema != NULL) , "Corrupt schema found in compact_to call");
 
-    index_t dtype_id = dtype().id();
-    if(dtype_id == DataType::OBJECT_ID ||
-       dtype_id == DataType::LIST_ID)
+    if(dtype().is_object() || dtype().is_list())
     {
-            std::vector<Node*>::const_iterator itr;
-            for(itr = m_children.begin(); itr < m_children.end(); ++itr)
-            {
-                (*itr)->compact_to(data,curr_offset);
-                curr_offset +=  (*itr)->total_bytes_compact();
-            }
+        for(index_t i = 0; i < number_of_children(); i++)
+        {
+            curr_offset = child(i).compact_to(data,s_dest.child(i),curr_offset);
+        }
     }
-    else
+    else if(s_dest.dtype().number_of_elements() > 0)
     {
-        compact_elements_to(&data[curr_offset]);
+        const index_t offset = s_dest.dtype().offset();
+        if(offset > curr_offset)
+        {
+            utils::conduit_memset(data + curr_offset,0,offset - curr_offset);
+        }
+        compact_elements_to(data + offset);
+        curr_offset = offset + s_dest.dtype().bytes_compact();
     }
+    return curr_offset;
 }
 
 
