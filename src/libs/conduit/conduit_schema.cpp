@@ -1535,7 +1535,6 @@ Schema::compact_to(Schema &s_dest,
             const index_t available = std::numeric_limits<index_t>::max() - curr_offset;
             if(count < 0 || padding > available || count > (available - padding) / width)
             {
-                CONDUIT_ERROR("<Schema::compact_to> Invalid aligned size.")
                 return -1;
             }
             curr_offset += padding;

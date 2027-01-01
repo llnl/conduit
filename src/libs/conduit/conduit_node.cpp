@@ -8717,6 +8717,7 @@ Node::compact_to(Node &n_dest, bool alignment) const
     if(c_size < 0)
     {
         n_dest.reset();
+        CONDUIT_ERROR("<Node::compact_to> Invalid aligned size.")
         return;
     }
 

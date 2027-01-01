@@ -12,6 +12,7 @@
 
 #include <cstring>
 #include <iostream>
+#include <limits>
 #include "gtest/gtest.h"
 
 using namespace conduit;
@@ -156,4 +157,28 @@ TEST(conduit_node_compact, aligned_offsets)
     {
         EXPECT_EQ(0,data[i]);
     }
+}
+
+//-----------------------------------------------------------------------------
+TEST(conduit_node_compact, aligned_size_error)
+{
+    uint8 value = 0;
+    Node n, dest;
+    n["bytes"].set_external(&value,std::numeric_limits<index_t>::max());
+    n["time"] = float64(1.0);
+
+    dest["old"] = 1;
+    EXPECT_THROW(n.compact_to(dest,true),conduit::Error);
+    ASSERT_TRUE(dest.dtype().is_empty());
+    EXPECT_EQ(0,dest.number_of_children());
+
+    dest["old"] = 2;
+    auto handler = utils::error_handler();
+    utils::set_error_handler([](const std::string &, const std::string &, int) {});
+    n.compact_to(dest,true);
+    utils::set_error_handler(handler);
+    ASSERT_TRUE(dest.dtype().is_empty());
+    EXPECT_EQ(0,dest.number_of_children());
+    dest["new"] = 3;
+    EXPECT_EQ(3,dest["new"].as_int());
 }
