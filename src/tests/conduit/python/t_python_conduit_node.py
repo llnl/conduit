@@ -274,6 +274,24 @@ class Test_Conduit_Node(unittest.TestCase):
         n1['b'] = 1.0
         self.assertFalse(n1.diff(n2,info,10))
 
+    def test_diff_relaxint(self):
+        n1 = Node()
+        n2 = Node()
+        info = Node()
+        n1['offsets'] = np.array([0, 3, 6], dtype=np.int32)
+        n2['offsets'] = np.array([0, 3, 6], dtype=np.int64)
+        for compare in (n1.diff, n1.diff_compatible):
+            self.assertTrue(compare(n2, info))
+            self.assertFalse(compare(n2, info, relaxint=True))
+
+        n2['offsets'][2] = 7
+        self.assertTrue(n1.diff(n2, info, relaxint=True))
+        self.assertTrue(n1.diff_compatible(n2, info, relaxint=True))
+
+        n2['offsets'] = np.array([0, 3, 6, 9], dtype=np.int64)
+        self.assertTrue(n1.diff(n2, info, 0.0, True))
+        self.assertFalse(n1.diff_compatible(n2, info, 0.0, True))
+
     def test_list_of_ints(self):
         # also covered by test_set_all_types
         # but this was the reproducer for
