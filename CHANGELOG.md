@@ -11,6 +11,7 @@ and this project aspires to adhere to [Semantic Versioning](https://semver.org/s
 #### General
 
 #### Conduit
+- Added the `relaxint` option to Python's `Node.diff()` and `Node.diff_compatible()` to compare integers of different types by value.
 - Added `CONDUIT_INDEX_KIND` to the Fortran `conduit` module, the integer kind of `conduit_index_t`.
 
 #### Blueprint

@@ -5906,17 +5906,19 @@ PyConduit_Node_diff(PyConduit_Node* self,
      PyObject *py_other = NULL;
      PyObject *py_info  = NULL;
      double    eps      = CONDUIT_EPSILON;
+     int       relaxint = 0;
 
      static const char *kwlist[] = {"other",
                                     "info",
                                     "epsilon",
+                                    "relaxint",
                                     NULL};
 
      if (!PyArg_ParseTupleAndKeywords(args,
                                       kwargs,
-                                      "OO|d",
+                                      "OO|dp",
                                       const_cast<char**>(kwlist),
-                                      &py_other, &py_info, &eps))
+                                      &py_other, &py_info, &eps, &relaxint))
      {
          return (NULL);
      }
@@ -5940,7 +5942,7 @@ PyConduit_Node_diff(PyConduit_Node* self,
     Node *other_ptr = ((PyConduit_Node*)py_other)->node;
     Node *info_ptr  = ((PyConduit_Node*)py_info)->node;
 
-    if( self->node->diff(*other_ptr,*info_ptr,eps) )
+    if( self->node->diff(*other_ptr,*info_ptr,eps,relaxint != 0) )
     {
         Py_RETURN_TRUE;
     }
@@ -5959,17 +5961,19 @@ PyConduit_Node_diff_compatible(PyConduit_Node* self,
      PyObject *py_other = NULL;
      PyObject *py_info  = NULL;
      double    eps      = CONDUIT_EPSILON;
+     int       relaxint = 0;
 
      static const char *kwlist[] = {"other",
                                     "info",
                                     "epsilon",
+                                    "relaxint",
                                     NULL};
 
      if (!PyArg_ParseTupleAndKeywords(args,
                                       kwargs,
-                                      "OO|d",
+                                      "OO|dp",
                                       const_cast<char**>(kwlist),
-                                      &py_other, &py_info, &eps))
+                                      &py_other, &py_info, &eps, &relaxint))
      {
          return (NULL);
      }
@@ -5993,7 +5997,7 @@ PyConduit_Node_diff_compatible(PyConduit_Node* self,
     Node *other_ptr = ((PyConduit_Node*)py_other)->node;
     Node *info_ptr  = ((PyConduit_Node*)py_info)->node;
 
-    if( self->node->diff_compatible(*other_ptr,*info_ptr,eps) )
+    if( self->node->diff_compatible(*other_ptr,*info_ptr,eps,relaxint != 0) )
     {
         Py_RETURN_TRUE;
     }
@@ -7119,12 +7123,16 @@ static PyMethodDef PyConduit_Node_METHODS[] = {
     {"diff", 
      _PyCFunction_CAST(PyConduit_Node_diff),
      METH_VARARGS | METH_KEYWORDS, 
-     "Diff node with another node."},
+     "Diff node with another node. "
+     "Integer types must match by default. "
+     "Use relaxint=True to compare integers by value."},
     //-----------------------------------------------------------------------//
     {"diff_compatible", 
      _PyCFunction_CAST(PyConduit_Node_diff_compatible),
      METH_VARARGS | METH_KEYWORDS, 
-     "Diff node with compatible parts of another node."},
+     "Diff node with compatible parts of another node. "
+     "Integer types must match by default. "
+     "Use relaxint=True to compare integers by value."},
     //-----------------------------------------------------------------------//
     {"value",
      _PyCFunction_CAST(PyConduit_Node_value),
